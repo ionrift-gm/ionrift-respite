@@ -1,8 +1,124 @@
 import { MODULE_ID } from "../../../data/moduleId.js";
-import { FURNITURE, PLAYER_GEAR, getPitTokenOnScene, hydrateCampSessionFromScene } from "./CompoundCampPlacer.js";
+import { FURNITURE, PLAYER_GEAR, getPitTokenOnScene, getPitTokenOnSceneDoc, hydrateCampSessionFromScene } from "./CompoundCampPlacer.js";
 
 export function gridSize() {
     return canvas.grid?.size ?? canvas.dimensions?.size ?? 100;
+}
+
+/**
+ * Resolve the active floor's Foundry V14 `level` id and bottom `elevation` for camp token placement.
+ * When `preferPit` is true and a campfire pit token already exists on the scene, stations and player
+ * gear inherit the pit token's level and elevation so the entire camp stays on the same floor.
+ *
+ * @param {Scene|null} [scene]
+ * @param {{ preferPit?: boolean }} [options]
+ * @returns {{ level: string|null, elevation: number|null }}
+ */
+export function resolveCampFloorPlacement(scene = globalThis.canvas?.scene, { preferPit = true } = {}) {
+    let level = null;
+    let elevation = null;
+
+    if (preferPit && scene) {
+        const pit = getPitTokenOnSceneDoc(scene);
+        if (pit) {
+            const pitLevel = pit.level ?? pit._source?.level ?? null;
+            if (typeof pitLevel === "string" && pitLevel.length > 0) {
+                level = pitLevel;
+            }
+            const pitElev = pit.elevation ?? pit._source?.elevation;
+            if (typeof pitElev === "number" && Number.isFinite(pitElev)) {
+                elevation = pitElev;
+            }
+        }
+    }
+
+    const activeLevel = globalThis.canvas?.level ?? null;
+    if (!level && activeLevel) {
+        const activeId = activeLevel.id ?? activeLevel._id ?? null;
+        if (typeof activeId === "string" && activeId.length > 0) {
+            level = activeId;
+        }
+    }
+
+    if (elevation === null && activeLevel) {
+        if (typeof activeLevel.elevation?.bottom === "number" && Number.isFinite(activeLevel.elevation.bottom)) {
+            elevation = activeLevel.elevation.bottom;
+        } else if (typeof activeLevel.elevation === "number" && Number.isFinite(activeLevel.elevation)) {
+            elevation = activeLevel.elevation;
+        }
+    }
+
+    if (elevation === null && level && scene?.levels?.get) {
+        const levelDoc = scene.levels.get(level);
+        if (typeof levelDoc?.elevation?.bottom === "number" && Number.isFinite(levelDoc.elevation.bottom)) {
+            elevation = levelDoc.elevation.bottom;
+        }
+    }
+
+    if (elevation === null) {
+        const legacyBottom = globalThis.CONFIG?.Levels?.UI?.currentLevel?.bottom;
+        if (typeof legacyBottom === "number" && Number.isFinite(legacyBottom)) {
+            elevation = legacyBottom;
+        } else {
+            const controlledElev = globalThis.canvas?.tokens?.controlled?.[0]?.document?.elevation;
+            if (typeof controlledElev === "number" && Number.isFinite(controlledElev)) {
+                elevation = controlledElev;
+            }
+        }
+    }
+
+    return { level, elevation };
+}
+
+/**
+ * Stamp `level` and `elevation` for the active camp floor onto a token creation payload.
+ *
+ * @param {object} tokenData
+ * @param {Scene|null} [scene]
+ * @param {{ preferPit?: boolean }} [options]
+ * @returns {object}
+ */
+export function applyCampFloorPlacement(tokenData, scene = globalThis.canvas?.scene, options = {}) {
+    if (!tokenData || typeof tokenData !== "object") return tokenData;
+    const { level, elevation } = resolveCampFloorPlacement(scene, options);
+    if (level && tokenData.level === undefined) {
+        tokenData.level = level;
+    }
+    if (elevation !== null && tokenData.elevation === undefined) {
+        tokenData.elevation = elevation;
+    }
+    return tokenData;
+}
+
+/**
+ * True when `doc` resides on the same floor/level as the active camp placement.
+ * Prevents tokens on lower/upper floors from blocking station placement or being nudged.
+ *
+ * @param {TokenDocument|object} doc
+ * @param {Scene|null} [scene]
+ * @param {{ preferPit?: boolean }} [options]
+ * @returns {boolean}
+ */
+export function isTokenOnCampFloor(doc, scene = globalThis.canvas?.scene, options = {}) {
+    if (!doc) return false;
+    const { level, elevation } = resolveCampFloorPlacement(scene, options);
+    const docLevel = doc.level ?? doc._source?.level ?? null;
+    if (level && typeof docLevel === "string" && docLevel.length > 0) {
+        return docLevel === level;
+    }
+    const activeLevel = (level && scene?.levels?.get?.(level)) ?? globalThis.canvas?.level ?? null;
+    const bottom = activeLevel?.elevation?.bottom;
+    if (typeof bottom === "number" && Number.isFinite(bottom)) {
+        const top = (typeof activeLevel?.elevation?.top === "number" && Number.isFinite(activeLevel.elevation.top))
+            ? activeLevel.elevation.top
+            : Infinity;
+        const docElev = Number(doc.elevation ?? doc._source?.elevation ?? 0);
+        return docElev >= bottom && docElev < top;
+    }
+    if (elevation !== null && (doc.elevation !== undefined || doc._source?.elevation !== undefined)) {
+        return Number(doc.elevation ?? doc._source?.elevation ?? 0) === elevation;
+    }
+    return true;
 }
 
 /**
@@ -88,6 +204,7 @@ export function placementOverlapsAnyToken(tx, ty, gridW, gridH, scene, excludeId
     };
     for (const doc of scene.tokens) {
         if (excludeId && doc.id === excludeId) continue;
+        if (!isTokenOnCampFloor(doc, scene)) continue;
         const other = tokenFootprintRect(doc, gs);
         if (rectsOverlap2D(next, other)) return true;
     }
@@ -110,6 +227,7 @@ export function getBlockingTokens(tx, ty, gridW, gridH, scene, excludeId = null)
     const blockers = [];
     for (const doc of scene.tokens) {
         if (excludeId && doc.id === excludeId) continue;
+        if (!isTokenOnCampFloor(doc, scene)) continue;
         if (rectsOverlap2D(rect, tokenFootprintRect(doc, gs))) blockers.push(doc);
     }
     return blockers;

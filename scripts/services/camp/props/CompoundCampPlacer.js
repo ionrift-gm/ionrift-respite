@@ -253,7 +253,10 @@ import {
     isCampFurnitureToken,
     validateCampEquipmentDrop,
     validatePlayerGearDrop,
-    validateStationEquipmentDrop
+    validateStationEquipmentDrop,
+    resolveCampFloorPlacement,
+    applyCampFloorPlacement,
+    isTokenOnCampFloor
 } from "./CampPlacementGeometry.js";
 export {
     gridSize,
@@ -267,7 +270,10 @@ export {
     isCampFurnitureToken,
     validateCampEquipmentDrop,
     validatePlayerGearDrop,
-    validateStationEquipmentDrop
+    validateStationEquipmentDrop,
+    resolveCampFloorPlacement,
+    applyCampFloorPlacement,
+    isTokenOnCampFloor
 };
 
 export function getCampSessionId() {
@@ -327,6 +333,7 @@ export function buildFurnitureToken(key, x, y, def, extraFlags = {}) {
     } else if (extraFlags.isPlayerGear) {
         data.sort = CAMP_FLOOR_FURNITURE_SORT;
     }
+    applyCampFloorPlacement(data, globalThis.canvas?.scene, { preferPit: true });
     return data;
 }
 
@@ -557,6 +564,9 @@ async function _placeCampfireNow(worldX, worldY, options, scene) {
             }
         }
     };
+
+    applyCampFloorPlacement(baseData, scene, { preferPit: false });
+    applyCampFloorPlacement(flameData, scene, { preferPit: false });
 
     await scene.createEmbeddedDocuments("Token", [baseData, flameData]);
 

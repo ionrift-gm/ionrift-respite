@@ -26,6 +26,8 @@ import {
     isCampFurnitureToken,
     validateCampEquipmentDrop,
     validateStationEquipmentDrop,
+    resolveCampFloorPlacement,
+    applyCampFloorPlacement,
     getCampSessionId,
     buildFurnitureToken,
     partyHasCookingUtensils,
@@ -69,15 +71,19 @@ export async function relocateCampfireSite(newCenterX, newCenterY, options = {})
 
     const newTx = newCx - (gs / 2);
     const newTy = newCy - (gs / 2);
+    const floor = resolveCampFloorPlacement(scene, { preferPit: false });
+    const floorPatch = {};
+    if (floor.level) floorPatch.level = floor.level;
+    if (floor.elevation !== null) floorPatch.elevation = floor.elevation;
     const tokenUpdates = [];
 
-    tokenUpdates.push({ _id: pit.id, x: newTx, y: newTy });
+    tokenUpdates.push({ _id: pit.id, x: newTx, y: newTy, ...floorPatch });
     if (flame) {
         const w = flame.width ?? 1;
         const h = flame.height ?? 1;
         const dx = ((w - 1) * gs) / 2;
         const dy = ((h - 1) * gs) / 2;
-        tokenUpdates.push({ _id: flame.id, x: newTx + dx, y: newTy + dy });
+        tokenUpdates.push({ _id: flame.id, x: newTx + dx, y: newTy + dy, ...floorPatch });
     }
 
     if (tokenUpdates.length) {
@@ -115,7 +121,7 @@ export async function relocateCampfireSite(newCenterX, newCenterY, options = {})
         const worldY = newCy + off.dy;
         const v = validateCampEquipmentDrop(worldX, worldY, w, h, pitCenter, doc.id);
         if (v.tx === null || v.ty === null) continue;
-        stationUpdates.push({ _id: doc.id, x: v.tx, y: v.ty });
+        stationUpdates.push({ _id: doc.id, x: v.tx, y: v.ty, ...floorPatch });
     }
 
     if (stationUpdates.length) {
@@ -281,7 +287,7 @@ export async function autoPlaceStations(safeRestSpot = false, options = {}) {
  */
 function buildPlaceholderToken(targetKey, x, y) {
     const def = PLACEHOLDER_CAMP_STATION;
-    return {
+    const data = {
         name: `${def.name} (${targetKey})`,
         texture: { src: resolveStationIcon("buildSite"), scaleX: 1, scaleY: 1 },
         width: def.width ?? 1,
@@ -306,6 +312,8 @@ function buildPlaceholderToken(targetKey, x, y) {
             }
         }
     };
+    applyCampFloorPlacement(data, globalThis.canvas?.scene, { preferPit: true });
+    return data;
 }
 
 /**
@@ -599,10 +607,23 @@ export function isCampFloorStackToken(document) {
 
 /**
  * @param {object} data - TokenData passed to token creation
+ * @param {TokenDocument|ClientDocument} [doc] - TokenDocument in preCreateToken
  */
-export function applyCampFloorSortToPreCreateData(data) {
-    const t = getTargetSortForModuleCampFlags(data?.flags?.[MODULE_ID]);
-    if (t !== null) data.sort = t;
+export function applyCampFloorSortToPreCreateData(data, doc = null) {
+    const flags = data?.flags?.[MODULE_ID] ?? doc?.flags?.[MODULE_ID];
+    const t = getTargetSortForModuleCampFlags(flags);
+    if (t === null) return;
+    if (data && typeof data === "object") {
+        data.sort = t;
+        const preferPit = !flags?.isCampfireBase && !flags?.isCampfireToken;
+        applyCampFloorPlacement(data, doc?.parent ?? globalThis.canvas?.scene, { preferPit });
+    }
+    if (typeof doc?.updateSource === "function") {
+        const patch = { sort: t };
+        if (data?.level !== undefined) patch.level = data.level;
+        if (data?.elevation !== undefined) patch.elevation = data.elevation;
+        doc.updateSource(patch);
+    }
 }
 
 /**
@@ -642,9 +663,9 @@ export async function enforceCampFloorFurnitureSortOnSceneIfGm(scene) {
  * Binds preCreate and canvasReady. Pair with `clampCampFloorTokenInPreUpdate` on the module `preUpdateToken` hook.
  */
 export function registerCampFurnitureZOrderGuards() {
-    Hooks.on("preCreateToken", (_doc, data) => {
+    Hooks.on("preCreateToken", (doc, data) => {
         try {
-            applyCampFloorSortToPreCreateData(data);
+            applyCampFloorSortToPreCreateData(data, doc);
         } catch {
             /* ignore */
         }

@@ -18,7 +18,7 @@ import { MODULE_ID } from "../../../data/moduleId.js";
  *   game.ionrift.respite.toggleTorches()      : toggle all torch lights on/off
  */
 
-import { CAMPFIRE_FLAME_FLOOR_SORT, CAMPFIRE_PIT_SORT } from "./CompoundCampPlacer.js";
+import { CAMPFIRE_FLAME_FLOOR_SORT, CAMPFIRE_PIT_SORT, applyCampFloorPlacement } from "./CompoundCampPlacer.js";
 import { getDocSourceId, getRespiteFlag } from "../gear/CampGearScanner.js";
 
 // Asset paths: Foundry core icons (installed art overrides via ImageResolver)
@@ -187,6 +187,8 @@ async function createTorchPair(x, y, stakeImg) {
     };
 
     // Batch create both tokens
+    applyCampFloorPlacement(stakeData, scene, { preferPit: true });
+    applyCampFloorPlacement(flameData, scene, { preferPit: true });
     await scene.createEmbeddedDocuments("Token", [stakeData, flameData]);
     Logger.log(`${MODULE_ID} | CampPropPlacer: created torch pair at (${sx}, ${sy}), link: ${linkId}`);
 }
@@ -280,6 +282,8 @@ async function createCampfirePair(x, y) {
         }
     };
 
+    applyCampFloorPlacement(baseData, scene, { preferPit: false });
+    applyCampFloorPlacement(flameData, scene, { preferPit: false });
     await scene.createEmbeddedDocuments("Token", [baseData, flameData]);
     Logger.log(`${MODULE_ID} | CampPropPlacer: created campfire pair at (${sx}, ${sy}), link: ${linkId}`);
     return { x: sx, y: sy };
