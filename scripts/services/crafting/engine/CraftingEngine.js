@@ -3,6 +3,7 @@
 import { postRollAndSettle } from "/modules/ionrift-library/scripts/services/rolls/DiceSettle.js";
 import { SpoilageClock } from "../../meal/spoilage/SpoilageClock.js";
 import { ItemClassifier } from "../../party/ItemClassifier.js";
+import { getEffectiveItemUses, getItemAvailableUnits } from "../../meal/inventory/MealInventoryHelpers.js";
 import { stripSpoilageCohortSuffix } from "../../meal/spoilage/spoilageName.js";
 import { GrantLedger } from "../outcomes/GrantLedger.js";
 import { getPartyActors } from "../../party/partyActors.js";
@@ -627,22 +628,7 @@ export class CraftingEngine {
         let total = 0;
         for (const item of actor.items) {
             if (!ItemClassifier.isWater(item, actor)) continue;
-            const qty = item.system?.quantity ?? 1;
-            if (qty <= 0) continue;
-            const uses = item.system?.uses;
-            const rawMax = uses && uses.max > 0 ? uses.max : 0;
-            if (rawMax > 1) {
-                const isV5 = ("spent" in uses);
-                const chargesPerUnit = isV5 ? (uses.max - (uses.spent ?? 0)) : (uses.value ?? 0);
-                total += chargesPerUnit + ((qty - 1) * uses.max);
-            } else if (rawMax === 1) {
-                const isV5 = ("spent" in uses);
-                const rcRaw = isV5 ? (uses.max - (uses.spent ?? 0)) : uses.value;
-                const rc = (rcRaw !== null && rcRaw !== undefined) ? Math.max(0, rcRaw) : qty;
-                total += Math.min(qty, rc);
-            } else {
-                total += qty;
-            }
+            total += getItemAvailableUnits(item);
         }
         return total;
     }
@@ -725,8 +711,8 @@ export class CraftingEngine {
             return String(a.id).localeCompare(String(b.id));
         });
 
-        const chargeItems = waterItems.filter(i => (i.system?.uses?.max ?? 0) > 1);
-        const qtyOnlyItems = waterItems.filter(i => 1 >= (i.system?.uses?.max ?? 0));
+        const chargeItems = waterItems.filter(i => (getEffectiveItemUses(i)?.max ?? 0) > 1);
+        const qtyOnlyItems = waterItems.filter(i => 1 >= (getEffectiveItemUses(i)?.max ?? 0));
 
         const updates = [];
         const deletes = [];
@@ -734,9 +720,8 @@ export class CraftingEngine {
         for (const item of chargeItems) {
             if (remaining <= 0) break;
             const qty = item.system?.quantity ?? 1;
-            const uses = item.system.uses;
-            const isV5 = ("spent" in uses);
-            const chargesRemaining = isV5 ? (uses.max - (uses.spent ?? 0)) : (uses.value ?? 0);
+            const uses = getEffectiveItemUses(item);
+            const chargesRemaining = uses.current;
             const totalPints = chargesRemaining + ((qty - 1) * uses.max);
 
             if (totalPints <= remaining) {
@@ -768,7 +753,9 @@ export class CraftingEngine {
                     deletes.push(item.id);
                 } else {
                     const update = { _id: item.id, "system.quantity": currentQty };
-                    if (isV5) {
+                    if (uses.isFlagBacked) {
+                        update[`flags.${MODULE_ID}.uses`] = { value: currentCharges, max: uses.max };
+                    } else if (uses.isV5) {
                         update["system.uses.spent"] = uses.max - currentCharges;
                     } else {
                         update["system.uses.value"] = currentCharges;

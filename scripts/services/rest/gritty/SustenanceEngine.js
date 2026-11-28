@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../../../data/moduleId.js";
 import { ItemClassifier } from "../../party/ItemClassifier.js";
 import { consumeItem } from "../../meal/inventory/MealItemConsumer.js";
+import { getItemAvailableUnits } from "../../meal/inventory/MealInventoryHelpers.js";
 import { scanEligibleChefs } from "../../meal/buffs/ChefFeat.js";
 import { getActorMealNeeds } from "../../meal/phase/MealContextBuilder.js";
 import { dehydrationOutcome } from "../../meal/phase/DehydrationCheck.js";
@@ -111,9 +112,7 @@ export class SustenanceEngine {
             if (flags.chefTreat || flags.buff || flags.wellFedBuff) return false;
             if (flags.magicFood || i.system?.properties?.has?.("mgc") || i.system?.magical) return false;
 
-            const qty = i.system?.quantity ?? 1;
-            const uses = i.system?.uses?.value ?? (i.system?.uses?.max ? i.system?.uses.max - (i.system?.uses.spent ?? 0) : 1);
-            return qty > 0 && uses > 0;
+            return getItemAvailableUnits(i) > 0;
         });
 
         if (!items.length) {
@@ -262,9 +261,7 @@ export class SustenanceEngine {
         const waters = (actor.items ?? []).filter(i => {
             if (!ItemClassifier.isWater(i, actor)) return false;
             if (ItemClassifier.isSpoiled(i)) return false;
-            const qty = i.system?.quantity ?? 1;
-            const uses = i.system?.uses?.value ?? (i.system?.uses?.max ? i.system?.uses.max - (i.system?.uses.spent ?? 0) : 1);
-            return qty > 0 && uses > 0;
+            return getItemAvailableUnits(i) > 0;
         });
         if (!waters.length) return null;
 

@@ -3,6 +3,7 @@ import { isHealersKitItem } from "../../data/RestConstants.js";
 import { Logger } from "../../utils/Logger.js";
 import { ItemClassifier } from "../party/ItemClassifier.js";
 import { consumeItem } from "../meal/inventory/MealItemConsumer.js";
+import { getItemAvailableUnits } from "../meal/inventory/MealInventoryHelpers.js";
 import { dispatchWellFedMealServing, stampWellFedDuration } from "../meal/buffs/WellFedService.js";
 import { SustenanceEngine } from "../rest/gritty/SustenanceEngine.js";
 import {
@@ -574,12 +575,12 @@ export class DowntimeBatchEngine {
                         if (ItemClassifier.isSpoiled?.(i)) return false;
                         const rf = i.flags?.[MODULE_ID] ?? {};
                         if (rf.chefTreat || rf.buff || rf.wellFed || rf.magicFood || rf.wellFedBuff) return false;
-                        return (i.system?.quantity ?? 1) > 0;
+                        return getItemAvailableUnits(i) > 0;
                     });
 
                     for (const candidate of candidates) {
                         if (actorFoodUnitsNeeded <= 0) break;
-                        const avail = candidate.system?.quantity ?? 1;
+                        const avail = getItemAvailableUnits(candidate);
                         if (avail <= 0) continue;
                         const take = Math.min(actorFoodUnitsNeeded, avail);
                         const taken = await consumeItem(actor, candidate.id, take);

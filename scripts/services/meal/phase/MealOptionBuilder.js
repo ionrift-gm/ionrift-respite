@@ -12,7 +12,9 @@ import { resolvePf2eEventDC } from "../../events/resolve/Pf2eEventRules.js";
 import { describeItemMealBuff } from "../buffs/MealBuffPresets.js";
 import {
     iterInventoryItems,
-    collectWaterSourceContainerIds
+    collectWaterSourceContainerIds,
+    getEffectiveItemUses,
+    getItemAvailableUnits
 } from "../inventory/MealInventoryHelpers.js";
 
 /**
@@ -41,16 +43,24 @@ export function buildFoodOptions(actor) {
             : ItemClassifier.isMealSubstitute(item, actor);
         if (!allowed) continue;
 
+        const available = getItemAvailableUnits(item);
+        if (available <= 0) continue;
+        const uses = getEffectiveItemUses(item);
+        const maxCharges = uses && uses.max > 1 ? uses.max : null;
+        const remainingCharges = uses && uses.max > 1 ? uses.current : null;
+
         const mealBuff = describeItemMealBuff(item.flags?.[MODULE_ID]);
         const itemLabel = game.i18n?.format
-            ? game.i18n.format("ionrift-respite.mealOptions.itemWithQty", { name: item.name, qty })
-            : `${item.name} (\u00d7${qty})`;
+            ? game.i18n.format("ionrift-respite.mealOptions.itemWithQty", { name: item.name, qty: available })
+            : `${item.name} (\u00d7${available})`;
         options.push({
             value: item.id,
             label: itemLabel,
             name: item.name,
             itemId: item.id,
-            available: qty,
+            available,
+            maxCharges,
+            remainingCharges,
             icon: (item.img && !item.img.includes("mystery-man")) ? item.img : defaultFoodIcon,
             partyMeal: item.flags?.[MODULE_ID]?.partyMeal ?? false,
             hasBuff: mealBuff.hasBuff,
@@ -84,9 +94,8 @@ export function buildWaterOptions(actor, _rules) {
         if (!isWater) continue;
 
         const avail = qty;
-        const uses = item.system?.uses;
-        const rawMax = uses && uses.max > 0 ? uses.max : 0;
-        const isV5 = uses && ("spent" in uses);
+        const uses = getEffectiveItemUses(item);
+        const rawMax = uses ? uses.max : 0;
 
         let totalPints;
         let maxCharges = null;
@@ -94,10 +103,7 @@ export function buildWaterOptions(actor, _rules) {
         let label;
 
         if (rawMax <= 1) {
-            const rcRaw = rawMax <= 0
-                ? avail
-                : (isV5 ? (uses.max - (uses.spent ?? 0)) : uses.value);
-            const rc = (rcRaw !== null && rcRaw !== undefined) ? Math.max(0, rcRaw) : avail;
+            const rc = uses ? uses.current : avail;
             // max of 1 means each item in the stack is one pint. A stack of
             // four is four drinks. Only a lone empty charge is nothing.
             totalPints = avail > 1 ? avail : Math.min(avail, rc);
@@ -106,8 +112,7 @@ export function buildWaterOptions(actor, _rules) {
                 : `${item.name} (${totalPints} pint${totalPints === 1 ? "" : "s"})`;
         } else {
             maxCharges = rawMax;
-            const top = isV5 ? (uses.max - (uses.spent ?? 0)) : (uses.value ?? 0);
-            remainingCharges = Math.max(0, top);
+            remainingCharges = uses.current;
             totalPints = remainingCharges + (avail - 1) * rawMax;
             label = `${item.name} (${totalPints} pints)`;
         }
@@ -253,14 +258,17 @@ export function buildEssenceOptions(actor) {
 
         if (!ItemClassifier.isEssenceMealFoodOption(item, actor)) continue;
 
+        const available = getItemAvailableUnits(item);
+        if (available <= 0) continue;
+
         const essenceLabel = game.i18n?.format
-            ? game.i18n.format("ionrift-respite.mealOptions.itemWithQty", { name: item.name, qty })
-            : `${item.name} (\u00d7${qty})`;
+            ? game.i18n.format("ionrift-respite.mealOptions.itemWithQty", { name: item.name, qty: available })
+            : `${item.name} (\u00d7${available})`;
         options.push({
             value: item.id,
             label: essenceLabel,
             itemId: item.id,
-            available: qty,
+            available,
             icon: item.img ?? "icons/commodities/gems/gem-rough-white-blue.webp"
         });
     }

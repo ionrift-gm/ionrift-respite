@@ -8,6 +8,7 @@ import { TerrainRegistry } from "../../services/events/resolve/TerrainRegistry.j
 import { CampGearScanner } from "../../services/camp/gear/CampGearScanner.js";
 import { getActorMealNeeds } from "../../services/meal/phase/MealContextBuilder.js";
 import { MEAL_DEFAULTS } from "../../services/meal/inventory/MealConstants.js";
+import { getItemAvailableUnits } from "../../services/meal/inventory/MealInventoryHelpers.js";
 import { buildWaterOptions } from "../../services/meal/phase/MealOptionBuilder.js";
 import { SustenanceAlertBuilder } from "../../services/meal/phase/SustenanceAlertBuilder.js";
 import { bulletTip } from "./DowntimeSustenanceBuilder.js";
@@ -94,7 +95,7 @@ export function buildCharacterSustenanceData(app, actor, {
                 const flags = i.flags?.[MODULE_ID] ?? {};
                 // Exclude buff/magic food from routine auto-consumption
                 if (flags.chefTreat || flags.buff || flags.wellFedBuff || flags.magicFood || flags.wellFed) return false;
-                return (i.system?.quantity ?? 1) > 0;
+                return getItemAvailableUnits(i) > 0;
             }).map(i => {
                 const flags = i.flags?.[MODULE_ID] ?? {};
                 const satiates = Array.isArray(flags.satiates) ? flags.satiates : [];
@@ -103,7 +104,7 @@ export function buildCharacterSustenanceData(app, actor, {
                     id: i.id,
                     name: i.name,
                     img: i.img,
-                    quantity: i.system?.quantity ?? 1,
+                    quantity: getItemAvailableUnits(i),
                     isDual
                 };
             });

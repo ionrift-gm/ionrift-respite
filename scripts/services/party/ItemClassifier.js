@@ -64,6 +64,17 @@ export class ItemClassifier {
     }
 
     /**
+     * Check if an equipment-typed item is a water vessel (e.g. PF2e's Waterskin,
+     * which has type "equipment" rather than "consumable" or "container").
+     * @param {Item|object} item
+     * @returns {boolean}
+     */
+    static isEquipmentWaterVessel(item) {
+        if (!item || item.type !== "equipment") return false;
+        return item.flags?.[MODULE_ID]?.resourceType === "water" || this._matchesWaterByName(item);
+    }
+
+    /**
      * Check if an item can be configured in ItemProvisionsApp (provisions or containers).
      * @param {Item|object} item
      * @returns {boolean}
@@ -141,8 +152,8 @@ export class ItemClassifier {
     static classify(item) {
         if (!item) return null;
         if (!this.isProvisionEligible(item)) {
-            // Container items can only ever be water containers (e.g. Waterskin as container), never food or fuel
-            if (CONTAINER_ITEM_TYPES.has(item.type)) {
+            // Container items and equipment-typed water vessels (e.g. PF2e Waterskin) can only ever be water, never food or fuel
+            if (CONTAINER_ITEM_TYPES.has(item.type) || this.isEquipmentWaterVessel(item)) {
                 if (item.flags?.[MODULE_ID]?.resourceType === "water" || this._matchesWaterByName(item)) {
                     return "water";
                 }
@@ -405,7 +416,7 @@ export class ItemClassifier {
      */
     static isWater(item, actor = null) {
         if (!item) return false;
-        if (!this.isProvisionEligible(item) && !CONTAINER_ITEM_TYPES.has(item.type)) return false;
+        if (!this.isProvisionEligible(item) && !CONTAINER_ITEM_TYPES.has(item.type) && !this.isEquipmentWaterVessel(item)) return false;
         if (this.isSpoiled(item)) return false;
 
         if (actor && !this.participatesInSustenance(actor)) return false;

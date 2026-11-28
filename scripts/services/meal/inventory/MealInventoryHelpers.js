@@ -4,7 +4,80 @@
  */
 
 import { ItemClassifier } from "../../party/ItemClassifier.js";
-import { MODULE_ID, CONTAINER_ITEM_TYPES } from "./MealConstants.js";
+import { MODULE_ID, CONTAINER_ITEM_TYPES, MEAL_DEFAULTS } from "./MealConstants.js";
+
+/**
+ * Default pint capacity for an equipment-typed water vessel (such as PF2e's
+ * Waterskin, which holds 1 day's worth of water and has no native `system.uses` field).
+ */
+export const EQUIPMENT_WATER_VESSEL_PINTS = MEAL_DEFAULTS.waterPerDay;
+
+/**
+ * Resolve charge/use tracking for an item.
+ * - Native `item.system.uses` (DnD5e v5 `spent/max`, legacy or PF2e consumable `value/max`)
+ * - Flag-backed `item.flags[MODULE_ID].uses` or default 8-pint capacity for
+ *   equipment-typed water vessels (PF2e Waterskin: `type: "equipment"`, 1 day's water).
+ *
+ * @param {Item|object} item
+ * @returns {{ max: number, current: number, spent: number, isV5: boolean, isFlagBacked: boolean }|null}
+ */
+export function getEffectiveItemUses(item) {
+    if (!item) return null;
+    const sysUses = item.system?.uses;
+    const sysMax = sysUses && Number(sysUses.max) > 0 ? Number(sysUses.max) : 0;
+    if (sysMax > 0) {
+        const isV5 = ("spent" in sysUses);
+        const rawCurrent = isV5
+            ? (sysMax - (Number(sysUses.spent) || 0))
+            : sysUses.value;
+        const current = (rawCurrent !== null && rawCurrent !== undefined)
+            ? Math.max(0, Number(rawCurrent) || 0)
+            : sysMax;
+        return {
+            max: sysMax,
+            current,
+            spent: Math.max(0, sysMax - current),
+            isV5,
+            isFlagBacked: false
+        };
+    }
+
+    if (ItemClassifier.isEquipmentWaterVessel(item)) {
+        const flagUses = item.flags?.[MODULE_ID]?.uses;
+        const max = Number(flagUses?.max) > 0 ? Number(flagUses.max) : EQUIPMENT_WATER_VESSEL_PINTS;
+        const rawVal = flagUses?.value;
+        const current = (rawVal !== null && rawVal !== undefined)
+            ? Math.max(0, Number(rawVal) || 0)
+            : max;
+        return {
+            max,
+            current,
+            spent: Math.max(0, max - current),
+            isV5: false,
+            isFlagBacked: true
+        };
+    }
+
+    return null;
+}
+
+/**
+ * Total available portions/units across an item stack, accounting for multi-use
+ * charges (such as PF2e 7-use Rations or 4/8-pint Waterskins).
+ *
+ * @param {Item|object} item
+ * @returns {number}
+ */
+export function getItemAvailableUnits(item) {
+    const qty = item?.system?.quantity ?? 1;
+    if (qty <= 0) return 0;
+    const uses = getEffectiveItemUses(item);
+    if (!uses || uses.max <= 0) return qty;
+    if (uses.max === 1) {
+        return qty > 1 ? qty : Math.min(qty, uses.current);
+    }
+    return uses.current + (qty - 1) * uses.max;
+}
 
 /**
  * Get the ID of the container an item lives inside, if any.

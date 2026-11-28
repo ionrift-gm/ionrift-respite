@@ -5,10 +5,12 @@
  */
 
 import { ItemClassifier } from "../../party/ItemClassifier.js";
+import { MODULE_ID } from "./MealConstants.js";
 import {
     isContainerType,
     getContainerParentId,
-    iterInventoryItems
+    iterInventoryItems,
+    getEffectiveItemUses
 } from "./MealInventoryHelpers.js";
 
 /**
@@ -28,7 +30,7 @@ import {
  * @returns {number} Units actually consumed
  */
 export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false } = {}) {
-    const item = actor.items.get(itemId);
+    const item = actor?.items?.get?.(itemId) ?? iterInventoryItems(actor).find(i => i.id === itemId);
     if (!item) return 0;
     if (ItemClassifier.isSpoiled(item)) return 0;
 
@@ -55,7 +57,7 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
         return consumed;
     }
 
-    const uses = item.system?.uses;
+    const uses = getEffectiveItemUses(item);
     const qty = item.system?.quantity ?? 1;
     let consumed = 0;
 
@@ -69,45 +71,42 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
         return consumed;
     }
 
-    // Items with charges (rations bundles, etc.)
+    // Items with charges (rations bundles, waterskins, PF2e equipment waterskins, etc.)
     if (uses && uses.max > 0) {
-        // DnD5e v5+: uses.spent exists, value = max - spent (read-only)
-        // Legacy: uses.value is directly writable
-        const isV5 = ("spent" in uses);
-        const currentCharges = isV5 ? (uses.max - (uses.spent ?? 0)) : (uses.value ?? 0);
+        const currentCharges = uses.current;
+        const totalAvailable = currentCharges + Math.max(0, qty - 1) * uses.max;
 
-        if (currentCharges > 0) {
-            consumed = Math.min(amount, currentCharges);
-            const remaining = currentCharges - consumed;
+        if (totalAvailable <= 0) {
+            await actor.deleteEmbeddedDocuments("Item", [item.id]);
+            return 0;
+        }
 
-            if (remaining <= 0 && qty > 1) {
-                // Charges depleted: use next unit (decrement qty, reset charges)
-                const resetUpdate = isV5
-                    ? { "system.uses.spent": 0, "system.quantity": qty - 1 }
-                    : { "system.uses.value": uses.max, "system.quantity": qty - 1 };
-                await item.update(resetUpdate);
-            } else if (remaining <= 0 && qty <= 1) {
-                // Last unit, last charge: delete item
-                await actor.deleteEmbeddedDocuments("Item", [item.id]);
-            } else {
-                const chargeUpdate = isV5
-                    ? { "system.uses.spent": (uses.spent ?? 0) + consumed }
-                    : { "system.uses.value": remaining };
-                await item.update(chargeUpdate);
-            }
+        consumed = Math.min(amount, totalAvailable);
+        const remainingTotal = totalAvailable - consumed;
+
+        if (remainingTotal <= 0) {
+            await actor.deleteEmbeddedDocuments("Item", [item.id]);
             return consumed;
         }
-        // No charges but qty > 0: reset charges and consume from next unit
-        if (qty > 1) {
-            const resetConsumeUpdate = isV5
-                ? { "system.uses.spent": 1, "system.quantity": qty - 1 }
-                : { "system.uses.value": uses.max - 1, "system.quantity": qty - 1 };
-            await item.update(resetConsumeUpdate);
-            return 1;
+
+        const newQty = Math.ceil(remainingTotal / uses.max);
+        const newCharges = remainingTotal - (newQty - 1) * uses.max;
+        const chargeUpdate = {};
+
+        if (uses.isFlagBacked) {
+            chargeUpdate[`flags.${MODULE_ID}.uses`] = { value: newCharges, max: uses.max };
+        } else if (uses.isV5) {
+            chargeUpdate["system.uses.spent"] = uses.max - newCharges;
+        } else {
+            chargeUpdate["system.uses.value"] = newCharges;
         }
-        // qty <= 1 and no charges left: nothing to consume
-        await actor.deleteEmbeddedDocuments("Item", [item.id]);
-        return 0;
+
+        if (newQty !== qty) {
+            chargeUpdate["system.quantity"] = newQty;
+        }
+
+        await item.update(chargeUpdate);
+        return consumed;
     }
 
     // Items with only quantity (no uses system)

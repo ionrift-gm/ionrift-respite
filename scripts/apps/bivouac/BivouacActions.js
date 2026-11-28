@@ -15,6 +15,7 @@ import {
 } from "../../services/rest/session/RestSessionSync.js";
 import { countActorFirewood, findConsumableFirewoodItem } from "../../services/camp/gear/CampGearScanner.js";
 import { consumeItem } from "../../services/meal/inventory/MealItemConsumer.js";
+import { getItemAvailableUnits } from "../../services/meal/inventory/MealInventoryHelpers.js";
 import { confirmAbandonRest } from "../rest/confirmAbandonRest.js";
 import {
     spawnDetectMagicCastRipple,
@@ -325,10 +326,10 @@ export const BivouacActionMethods = {
             if (ItemClassifier.isSpoiled(i)) return false;
             const flags = i.flags?.[MODULE_ID] ?? {};
             if (flags.chefTreat || flags.buff || flags.wellFedBuff || flags.magicFood) return false;
-            return (i.system?.quantity ?? 1) > 0;
+            return getItemAvailableUnits(i) > 0;
         });
         for (const item of personalEdible) {
-            const qty = item.system?.quantity ?? 1;
+            const qty = getItemAvailableUnits(item);
             options.push({
                 id: item.id,
                 label: qty > 1 ? game.i18n.format("ionrift-respite.bivouac.plate.itemQuantity", { name: item.name, count: qty }) : `${item.name}`
@@ -379,12 +380,10 @@ export const BivouacActionMethods = {
         const personalWaters = (actor.items ?? []).filter(i => {
             if (!ItemClassifier.isWater(i, actor)) return false;
             if (ItemClassifier.isSpoiled(i)) return false;
-            const qty = i.system?.quantity ?? 1;
-            const uses = i.system?.uses?.value ?? (i.system?.uses?.max ? i.system?.uses.max - (i.system?.uses.spent ?? 0) : 1);
-            return qty > 0 && uses > 0;
+            return getItemAvailableUnits(i) > 0;
         });
         for (const item of personalWaters) {
-            const qty = item.system?.quantity ?? 1;
+            const qty = getItemAvailableUnits(item);
             options.push({
                 id: item.id,
                 label: qty > 1 ? game.i18n.format("ionrift-respite.bivouac.plate.itemQuantity", { name: item.name, count: qty }) : `${item.name}`
