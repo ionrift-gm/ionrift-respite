@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.5.1] - 2026-11-29
+
+### Changed
+- Unlit campfire pits are now visible to players when placed, and the flame overlay and light appear once the fire is lit.
+- Pathfinder 2e and other non-D&D 5e worlds now get a default Respite Items compendium with Kindling under Ionrift > Respite.
+
+### Fixed
+- Pathfinder 2e multi-use rations and waterskins now track and consume accurate portions, and empty reusable water vessels remain in inventory instead of being deleted.
+- Camp stations, relocated campfires, and build placeholders now stay on the active Foundry V14 level and floor elevation.
+- Dragged food and water icons no longer leave stuck ghosts behind if the pointer leaves the window or the panel refreshes.
+- Non-GM clients no longer trigger permission errors when syncing AFK status for other players.
+- Dragging items onto the camp Workbench examine slots now works reliably, including Pathfinder 2e gear carried by another party member.
+
 ## [4.5.0] - 2026-11-25
 
 ### Added
