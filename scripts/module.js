@@ -683,6 +683,19 @@ Hooks.once("ready", async () => {
     // plugins are all independent of each other. Running them concurrently
     // instead of sequentially saves ~15s on worlds with overlay content.
     if (game.user.isGM) {
+        try {
+            const { RespiteBasePack } = await import("./services/meal/provisions/RespiteBasePack.js");
+            await RespiteBasePack.ensurePack();
+        } catch (err) {
+            console.warn(`${MODULE_ID} | Respite base pack setup failed:`, err);
+        }
+        try {
+            const { ProvisionsCustomPack } = await import("./services/meal/provisions/ProvisionsCustomPack.js");
+            await ProvisionsCustomPack.pruneLegacySeededFuel();
+        } catch (err) {
+            console.warn(`${MODULE_ID} | Custom pack fuel cleanup failed:`, err);
+        }
+
         const mealBuffRegistry = await import("./services/meal/buffs/MealBuffHandlerRegistry.js");
         const professionRegistry = await import("./services/packs/registry/ProfessionPluginRegistry.js");
 

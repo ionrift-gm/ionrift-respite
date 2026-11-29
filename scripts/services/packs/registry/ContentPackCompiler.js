@@ -103,8 +103,7 @@ export class ContentPackCompiler {
         };
 
         // Try reference from a known Respite pack
-        const refPackId = "ionrift-respite.respite-items";
-        const fromRef = cfg[refPackId]?.folder;
+        const fromRef = cfg["ionrift-respite.respite-items"]?.folder ?? cfg["world.respite-items"]?.folder;
         if (fromRef) {
             const f = game.folders.get(fromRef) ?? game.packs?.folders?.get?.(fromRef);
             if (f?.type === "Compendium" && f.name === "Respite") return fromRef;

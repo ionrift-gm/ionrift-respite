@@ -26,26 +26,6 @@ export const BASE_RESPITE_ITEMS = Object.freeze({
             }
         }
     },
-    firewood: {
-        name: "Firewood",
-        type: "loot",
-        img: "icons/commodities/wood/wood-logs-bound-brown.webp",
-        system: {
-            description: { value: "<p>A bundle of split logs for the campfire.</p>" },
-            rarity: "common",
-            weight: 2,
-            price: { value: 2, denomination: "cp" }
-        },
-        flags: {
-            "ionrift-respite": {
-                itemRef: "firewood",
-                category: "camp_fuel",
-                firewoodType: "firewood",
-                resourceType: "fuel",
-                cacheEligible: true
-            }
-        }
-    },
     wild_herbs: {
         name: "Wild Herbs",
         type: "consumable",
