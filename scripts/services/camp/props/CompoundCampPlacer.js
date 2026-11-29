@@ -344,6 +344,20 @@ function getCampfireBasePitTexture() {
 const CAMPFIRE_FLAME = "icons/svg/fire.svg";
 
 /**
+ * Resolve the campfire flame overlay texture.
+ * Custom world template actor texture wins if it is not the default core SVG;
+ * otherwise resolves from the active art pack (`campfire_topdown_128x128.webm`)
+ * and falls back to `icons/svg/fire.svg`.
+ * @param {Actor|null} [campfireActor]
+ * @returns {string}
+ */
+export function getCampfireFlameTexture(campfireActor = null) {
+    const actorSrc = campfireActor?.prototypeToken?.texture?.src;
+    if (actorSrc && actorSrc !== CAMPFIRE_FLAME) return actorSrc;
+    return ImageResolver.resolveStationToken("campfireFlame");
+}
+
+/**
  * Token `sort` among siblings at the same elevation (HUD bring-to-front / send-to-back).
  * Higher draws on top. Not flight elevation.
  *
@@ -507,7 +521,7 @@ async function _placeCampfireNow(worldX, worldY, options, scene) {
         width: 1, height: 1,
         sort: CAMPFIRE_PIT_SORT,
         x: tx, y: ty,
-        hidden: true,
+        hidden: false,
         lockRotation: true,
         locked: true,
         rotation: Math.floor(Math.random() * 360),
@@ -527,18 +541,8 @@ async function _placeCampfireNow(worldX, worldY, options, scene) {
     };
 
     const campfireActor = findCampfireActor();
-    const protoLight = campfireActor?.prototypeToken?.light;
-    const lightConfig = (protoLight && (protoLight.bright > 0 || protoLight.dim > 0))
-        ? foundry.utils.deepClone(protoLight.toObject?.() ?? protoLight)
-        : {
-            bright: 20, dim: 40, color: "#ff9329", alpha: 0.4,
-            angle: 360, coloration: 1, luminosity: 0.5,
-            animation: { type: "torch", speed: 3, intensity: 4 },
-            darkness: { min: 0, max: 1 }
-        };
-
     const campfireName = game.settings.get(MODULE_ID, "campfireTokenName") ?? "Campfire";
-    const flameSrc = campfireActor?.prototypeToken?.texture?.src ?? CAMPFIRE_FLAME;
+    const flameSrc = getCampfireFlameTexture(campfireActor);
 
     const flameData = {
         name: campfireName,
@@ -551,7 +555,7 @@ async function _placeCampfireNow(worldX, worldY, options, scene) {
         locked: true,
         rotation: 0,
         disposition: -2,
-        light: lightConfig,
+        light: { bright: 0, dim: 0 },
         sight: { enabled: false },
         flags: {
             [MODULE_ID]: {

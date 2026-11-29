@@ -19,6 +19,7 @@ import { MODULE_ID } from "../../../data/moduleId.js";
  * GM-side handler calls these methods.
  */
 import { CampGearScanner, getDocSourceId, getRespiteFlag } from "../gear/CampGearScanner.js";
+import { ImageResolver } from "../../../utils/ImageResolver.js";
 
 /** Sensible fallback if no template actor exists. */
 const DEFAULT_LIGHT = {
@@ -76,13 +77,19 @@ export class CampfireTokenLinker {
     }
 
     /**
-     * Find the campfire pit base token (GM layout marker; hidden from players).
+     * Find the campfire pit base token (unlit pit; visible to players).
      * @returns {TokenDocument|null}
      */
     static findCampfireBaseToken() {
         const scene = canvas?.scene;
         if (!scene) return null;
-        return scene.tokens.find(t => t.flags?.[MODULE_ID]?.isCampfireBase === true) ?? null;
+        return scene.tokens.find(t =>
+            t.flags?.[MODULE_ID]?.isCampfireBase === true
+            || getRespiteFlag(t, "isCampfireBase") === true
+            || getRespiteFlag(t.document, "isCampfireBase") === true
+            || getRespiteFlag(t, "propKey") === "campfire-base"
+            || getRespiteFlag(t.document, "propKey") === "campfire-base"
+        ) ?? null;
     }
 
     /**
@@ -197,7 +204,7 @@ export class CampfireTokenLinker {
         const base = CampfireTokenLinker.findCampfireBaseToken();
         if (!token) {
             Logger.log(`${MODULE_ID} | CampfireTokenLinker: no campfire token found on scene`);
-            if (base && !lit) await base.update({ hidden: true });
+            if (base && base.hidden) await base.update({ hidden: false });
             Hooks.callAll("ionrift.respite.campfireStateChanged", {
                 lit: !!lit,
                 fireLevel: lit ? (fireLevel ?? "campfire") : "unlit",
@@ -207,6 +214,11 @@ export class CampfireTokenLinker {
             });
             return;
         }
+
+        const resolvedFlameSrc = ImageResolver.resolveStationToken("campfireFlame");
+        const upgradeFlameTexture = token.texture?.src === "icons/svg/fire.svg"
+            && resolvedFlameSrc
+            && resolvedFlameSrc !== "icons/svg/fire.svg";
 
         if (lit) {
             const tierKey = fireLevel && ["embers", "campfire", "bonfire"].includes(fireLevel)
@@ -227,10 +239,11 @@ export class CampfireTokenLinker {
                 width,
                 height,
                 light: lightData,
+                ...(upgradeFlameTexture ? { "texture.src": resolvedFlameSrc } : {}),
                 "texture.scaleX": scale,
                 "texture.scaleY": scale
             });
-            if (base) await base.update({ hidden: true });
+            if (base && base.hidden) await base.update({ hidden: false });
             Logger.log(`${MODULE_ID} | CampfireTokenLinker: light ON (${tierKey}), flame visible to players`);
             Hooks.callAll("ionrift.respite.campfireStateChanged", {
                 lit: true,
@@ -247,13 +260,14 @@ export class CampfireTokenLinker {
                 y,
                 width,
                 height,
+                ...(upgradeFlameTexture ? { "texture.src": resolvedFlameSrc } : {}),
                 "texture.scaleX": 1,
                 "texture.scaleY": 1,
                 "light.bright": 0,
                 "light.dim": 0
             });
-            if (base) await base.update({ hidden: true });
-            Logger.log(`${MODULE_ID} | CampfireTokenLinker: light OFF, campfire hidden from players`);
+            if (base && base.hidden) await base.update({ hidden: false });
+            Logger.log(`${MODULE_ID} | CampfireTokenLinker: light OFF, flame hidden from players (unlit pit visible)`);
             Hooks.callAll("ionrift.respite.campfireStateChanged", {
                 lit: false,
                 fireLevel: "unlit",

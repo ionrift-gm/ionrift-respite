@@ -81,8 +81,8 @@ export async function relocateCampfireSite(newCenterX, newCenterY, options = {})
     if (flame) {
         const w = flame.width ?? 1;
         const h = flame.height ?? 1;
-        const dx = ((w - 1) * gs) / 2;
-        const dy = ((h - 1) * gs) / 2;
+        const dx = ((1 - w) * gs) / 2;
+        const dy = ((1 - h) * gs) / 2;
         tokenUpdates.push({ _id: flame.id, x: newTx + dx, y: newTy + dy, ...floorPatch });
     }
 

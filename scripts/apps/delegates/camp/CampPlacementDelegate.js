@@ -578,7 +578,9 @@ export class CampPlacementDelegate {
             pitBaseTextureSrc: pickCampfirePitBaseTexture()
         });
         if (!placed) return false;
-        await CampfireTokenLinker.setLightState(false);
+        const curLevel = app._fireLevel ?? "unlit";
+        const isLit = !app._coldCampDecided && ["embers", "campfire", "bonfire"].includes(curLevel);
+        await CampfireTokenLinker.setLightState(isLit, isLit ? curLevel : null);
         if (app._phase === "camp") {
             await app._saveRestState();
             if (game.user.isGM) app._broadcastMakeCampPhaseSync();

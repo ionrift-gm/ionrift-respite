@@ -43,6 +43,7 @@ const CONVENTION_PRIORITY = -1;
 const LOOSE_FOLDER_PRIORITY = -2;
 
 const IMAGE_FILE = /\.(png|webp|jpe?g|avif)$/i;
+const TOKEN_MEDIA_FILE = /\.(png|webp|jpe?g|avif|webm)$/i;
 
 /** User art folder dropped directly into Data (legacy raw zip layout). */
 const LOOSE_ART_FOLDER = "ionrift-respite-art";
@@ -375,7 +376,7 @@ export class ArtOverlayCatalog {
 
     static async #collectTokens(source, tokensDir) {
         const listing = await browse(tokensDir);
-        const files = (listing?.files ?? []).filter(f => IMAGE_FILE.test(f));
+        const files = (listing?.files ?? []).filter(f => TOKEN_MEDIA_FILE.test(f));
         if (!files.length) return false;
         for (const file of files) {
             source.tokenPaths[file] ??= `${tokensDir}/${file}`;

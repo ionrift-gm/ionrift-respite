@@ -25,6 +25,7 @@ const STATION_TOKEN_FILES = {
     tent:        "tent.webp",
     messkit:     "messkit.webp",
     campfire:    "campfire_pit.webp",
+    campfireFlame: "campfire_topdown_128x128.webm",
     buildSite:   "build_site.webp"
 };
 
@@ -40,6 +41,7 @@ const STATION_CORE_FALLBACKS = {
     tent:        "icons/svg/house.svg",
     messkit:     "icons/svg/tankard.svg",
     campfire:    "icons/svg/fire.svg",
+    campfireFlame: "icons/svg/fire.svg",
     buildSite:   "icons/svg/circle.svg"
 };
 

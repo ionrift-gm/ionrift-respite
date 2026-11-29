@@ -18,20 +18,19 @@ import { MODULE_ID } from "../../../data/moduleId.js";
  *   game.ionrift.respite.toggleTorches()      : toggle all torch lights on/off
  */
 
-import { CAMPFIRE_FLAME_FLOOR_SORT, CAMPFIRE_PIT_SORT, applyCampFloorPlacement } from "./CompoundCampPlacer.js";
+import {
+    CAMPFIRE_FLAME_FLOOR_SORT,
+    CAMPFIRE_PIT_SORT,
+    applyCampFloorPlacement,
+    getCampfireFlameTexture,
+    pickCampfirePitBaseTexture
+} from "./CompoundCampPlacer.js";
 import { getDocSourceId, getRespiteFlag } from "../gear/CampGearScanner.js";
 
 // Asset paths: Foundry core icons (installed art overrides via ImageResolver)
 const TORCH_STAKES = [
     "icons/svg/light.svg",
 ];
-
-// Campfire base (cold pit, always visible)
-const CAMPFIRE_BASE_PIT = "icons/svg/fire.svg";
-const CAMPFIRE_BASES = [CAMPFIRE_BASE_PIT];
-
-// Campfire fire overlay (Foundry core; art pack may override via ImageResolver)
-const CAMPFIRE_FLAME = "icons/svg/fire.svg";
 
 /** Stacking at same elevation: HUD bring-to-front uses `sort` (higher = on top). Not flight. */
 const PROP_PAIR_BASE_SORT = 100;
@@ -86,7 +85,7 @@ function findCampfireActor() {
  * @returns {string} Asset path
  */
 function randomCampfireBase() {
-    return CAMPFIRE_BASES[Math.floor(Math.random() * CAMPFIRE_BASES.length)];
+    return pickCampfirePitBaseTexture();
 }
 
 /**
@@ -214,7 +213,7 @@ async function createCampfirePair(x, y) {
 
     const linkId = foundry.utils.randomID(8);
 
-    // Campfire base token (GM-only pit marker until the flame token is revealed)
+    // Campfire base token (unlit pit, visible to players with no light)
     const baseData = {
         name: "Campfire Base",
         texture: { src: randomCampfireBase() },
@@ -223,7 +222,7 @@ async function createCampfirePair(x, y) {
         sort: CAMPFIRE_PIT_SORT,
         x: tx,
         y: ty,
-        hidden: true,
+        hidden: false,
         lockRotation: true,
         rotation: Math.floor(Math.random() * 360),
         disposition: -2,
@@ -238,26 +237,11 @@ async function createCampfirePair(x, y) {
         }
     };
 
-    // Get fire overlay config from the template actor (or defaults)
     const campfireActor = findCampfireActor();
-    const protoLight = campfireActor?.prototypeToken?.light;
-    const lightConfig = (protoLight && (protoLight.bright > 0 || protoLight.dim > 0))
-        ? foundry.utils.deepClone(protoLight.toObject?.() ?? protoLight)
-        : {
-            bright: 20,
-            dim: 40,
-            color: "#ff9329",
-            alpha: 0.4,
-            angle: 360,
-            coloration: 1,
-            luminosity: 0.5,
-            animation: { type: "torch", speed: 3, intensity: 4 },
-            darkness: { min: 0, max: 1 }
-        };
 
-    // Campfire fire overlay (hidden, with light source)
+    // Campfire fire overlay (starts hidden with no light until lit)
     const campfireName = game.settings.get(MODULE_ID, "campfireTokenName") ?? "Campfire";
-    const flameSrc = campfireActor?.prototypeToken?.texture?.src ?? CAMPFIRE_FLAME;
+    const flameSrc = getCampfireFlameTexture(campfireActor);
 
     const flameData = {
         name: campfireName,
@@ -271,7 +255,7 @@ async function createCampfirePair(x, y) {
         lockRotation: true,
         rotation: 0,
         disposition: -2,
-        light: lightConfig,
+        light: { bright: 0, dim: 0 },
         sight: { enabled: false },
         flags: {
             [MODULE_ID]: {
