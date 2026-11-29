@@ -55,8 +55,8 @@ export class RestRenderBindings {
             bindSustenanceMeters(app, app.element);
         }
 
-        // TotM Activity: bind workbench drag-drop when Identify tab or detail panel is active
-        if (app._phase === "activity" && app._isTotM && (app._selectedWorkflowStep === "examine" || app._totmActiveTab === "identify" || app._totmFollowUpExpanded?.isIdentify || app._totmFollowUpExpanded?.activityId === "act_identify" || app._totmFollowUpExpanded?.activityId === "identify") && isWorkbenchIdentifyUiEnabled()) {
+        // TotM Activity: bind workbench drag-drop whenever the workbench examine embed is rendered in the DOM
+        if (app.element?.querySelector(".station-workbench-identify-embed[data-workbench-actor-id]") && isWorkbenchIdentifyUiEnabled()) {
             app._workbench.bindDragDrop(app.element);
         }
 

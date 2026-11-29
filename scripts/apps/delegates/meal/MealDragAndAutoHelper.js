@@ -307,8 +307,9 @@ export const MealDragAndAutoMethods = {
             });
         }
 
-        // Drop zones (plates and goblets)
+        // Drop zones (plates and goblets: exclude workbench identify/examine drop zones which are bound by WorkbenchDelegate)
         for (const zone of dropZones) {
+            if (zone.classList.contains("wb-ident-drop-zone") || zone.dataset.wbZone) continue;
             if (zone._mealBound) continue;
             zone._mealBound = true;
 

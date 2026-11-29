@@ -956,13 +956,19 @@ export class WorkbenchDelegate {
                     return;
                 }
                 if (item.parent?.id !== actorId) {
+                    const isPf2e = Pf2eWorkbenchExamineService.isPf2e();
+                    const isPartyItem = Boolean(item.parent && game.actors?.has?.(item.parent.id));
+                    if (isPf2e && zoneType === "gear" && isPartyItem) {
+                        assignGear(item.id, item.parent.id);
+                        return;
+                    }
                     console.warn(`[Respite:Workbench] item parent mismatch: item.parent.id=${item.parent?.id}, expected=${actorId}`);
                     ui.notifications.warn(game.i18n.localize("ionrift-respite.workbenchDelegate.dropBelongsToCharacter"));
                     return;
                 }
-                if (zoneType === "gear") assignGear(item.id);
+                if (zoneType === "gear") assignGear(item.id, item.parent?.id || actorId);
                 else if (zoneType === "potion") setPotion(item.id);
-                else if (zoneType === "spell") assignSpell(item.id);
+                else if (zoneType === "spell") assignSpell(item.id, item.parent?.id || actorId);
             });
 
             if (zoneType === "gear") {

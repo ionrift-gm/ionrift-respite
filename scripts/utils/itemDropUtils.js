@@ -30,8 +30,23 @@ export async function resolveItemFromDropEvent(event) {
     }
     if (!data?.type || data.type !== "Item") return null;
     if (data.uuid) {
-        const doc = fromUuidSync(data.uuid);
-        return doc instanceof Item ? doc : null;
+        if (typeof fromUuid === "function") {
+            try {
+                const asyncDoc = await fromUuid(data.uuid);
+                if (asyncDoc instanceof Item) return asyncDoc;
+            } catch {
+                // fall back to fromUuidSync below
+            }
+        }
+        if (typeof fromUuidSync === "function") {
+            const doc = fromUuidSync(data.uuid);
+            if (doc instanceof Item) return doc;
+        }
+    }
+    if (data.actorId && (data.itemId || data.data?._id)) {
+        const a = globalThis.game?.actors?.get?.(data.actorId);
+        const it = a?.items?.get?.(data.itemId || data.data?._id);
+        if (it) return it;
     }
     if (typeof Item.implementation?.fromDropData === "function") {
         try {
