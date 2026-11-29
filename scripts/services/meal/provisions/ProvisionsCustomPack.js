@@ -4,6 +4,8 @@
  */
 
 import { MODULE_ID } from "../../../data/moduleId.js";
+import { BASE_RESPITE_ITEMS } from "../../../data/baseRespiteItems.js";
+import { coerceOverlayItemForSystem } from "/modules/ionrift-library/scripts/services/packs/overlayItemCoerce.js";
 const PACK_NAME = "ionrift-respite-custom";
 const PACK_LABEL = "Respite Custom Items";
 const SIDEBAR_FOLDER_NAME = "Ionrift Custom";
@@ -73,7 +75,61 @@ export class ProvisionsCustomPack {
         }
 
         await ProvisionsCustomPack._ensureFolderTree(pack);
+        await ProvisionsCustomPack._ensureCampFuelDefaults(pack);
         return pack;
+    }
+
+    /**
+     * Auto-seeds system-appropriate Kindling and Firewood into the Camp Fuel folder
+     * when not already present (especially on non-dnd5e worlds where the base
+     * dnd5e-typed respite-items pack is unmounted).
+     * @param {CompendiumCollection} pack
+     */
+    static async _ensureCampFuelDefaults(pack) {
+        if (!pack || typeof pack.getIndex !== "function" || typeof Item === "undefined" || typeof Item.createDocuments !== "function") {
+            return;
+        }
+        try {
+            const campFuelFolder = await ProvisionsCustomPack._ensureItemFolder(pack, "Camp Fuel", null);
+            if (!campFuelFolder?.id) return;
+
+            const index = await pack.getIndex({ fields: ["name", "folder", "flags"] });
+            const entries = Array.isArray(index) ? index : Array.from(index?.values?.() ?? index ?? []);
+
+            const hasFuelItem = (refKey, expectedName) => entries.some(entry => {
+                const rf = entry?.flags?.[MODULE_ID] ?? {};
+                const nameLow = String(entry?.name ?? "").toLowerCase().trim();
+                return rf.itemRef === refKey || rf.firewoodType === refKey || nameLow === expectedName;
+            });
+
+            const systemId = (typeof game !== "undefined" ? game?.system?.id : null) ?? "";
+            const isForeignSystem = Boolean(systemId && systemId !== "dnd5e");
+            const toSeed = [];
+
+            for (const [refKey, expectedName] of [["kindling", "kindling"], ["firewood", "firewood"]]) {
+                if (hasFuelItem(refKey, expectedName)) continue;
+                const template = BASE_RESPITE_ITEMS[refKey];
+                if (!template) continue;
+                const clone = foundry?.utils?.deepClone
+                    ? foundry.utils.deepClone(template)
+                    : structuredClone(template);
+                const coerced = isForeignSystem
+                    ? (coerceOverlayItemForSystem(clone, { systemId }) ?? clone)
+                    : clone;
+                coerced.folder = campFuelFolder.id;
+                toSeed.push(coerced);
+            }
+
+            if (toSeed.length > 0) {
+                const minting = typeof game !== "undefined" ? game?.ionrift?.library?.minting : null;
+                if (minting?.guardAll) {
+                    minting.guardAll(toSeed, { moduleId: MODULE_ID, mode: "create" });
+                }
+                await Item.createDocuments(toSeed, { pack: pack.collection });
+            }
+        } catch {
+            // Non-fatal if pack is locked or mock environment lacks Item document creation
+        }
     }
 
     /**

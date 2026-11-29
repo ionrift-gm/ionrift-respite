@@ -9,7 +9,7 @@ export const FOOD_NAMES = new Set([
 
 /** Built-in water item names (lowercase). */
 export const WATER_NAMES = new Set([
-    "waterskin", "water flask", "canteen",
+    "waterskin", "water skin", "water-skin", "water flask", "canteen",
     "water (pint)", "water, fresh (pint)",
     "holy water"
 ]);

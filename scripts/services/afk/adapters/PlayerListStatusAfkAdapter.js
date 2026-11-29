@@ -39,6 +39,7 @@ export async function writePlayerListStatusAfk(characterId, isAfk) {
     if (!userId) return;
     const user = game.users?.get(userId);
     if (!user) return;
+    if (!game.user?.isGM && user.id !== game.user?.id) return;
     const current = !!api.status(AFK_KEY, user);
     if (current === isAfk) return;
     if (isAfk) api.on(AFK_KEY, user);

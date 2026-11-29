@@ -71,7 +71,28 @@ export class ItemClassifier {
      */
     static isEquipmentWaterVessel(item) {
         if (!item || item.type !== "equipment") return false;
-        return item.flags?.[MODULE_ID]?.resourceType === "water" || this._matchesWaterByName(item);
+        const flags = item.flags?.[MODULE_ID] ?? {};
+        return flags.waterVessel === true || flags.resourceType === "water" || this._matchesWaterByName(item);
+    }
+
+    /**
+     * Check if an item is a reusable water vessel (such as a Waterskin or Canteen)
+     * that holds multiple pints and should remain in inventory at 0 charges when emptied.
+     * @param {Item|object} item
+     * @returns {boolean}
+     */
+    static isReusableWaterVessel(item) {
+        if (!item) return false;
+        if (this.isEquipmentWaterVessel(item)) return true;
+        const flags = item.flags?.[MODULE_ID] ?? {};
+        if (flags.waterVessel === true) return true;
+        if (item.system?.uses?.autoDestroy === false && (flags.resourceType === "water" || this._matchesWaterByName(item))) {
+            return true;
+        }
+        const ref = this._normalizedItemRef(item);
+        const name = this.baseItemName(item);
+        return ref === "waterskin" || ref === "water skin" || ref === "canteen"
+            || name === "waterskin" || name === "water skin" || name === "water-skin" || name === "canteen";
     }
 
     /**
@@ -81,7 +102,7 @@ export class ItemClassifier {
      */
     static isConfigurableItem(item) {
         if (!item) return false;
-        return this.isProvisionEligible(item) || this.isContainer(item);
+        return this.isProvisionEligible(item) || this.isContainer(item) || this.isEquipmentWaterVessel(item);
     }
 
     /**
@@ -685,7 +706,7 @@ export class ItemClassifier {
 
     /** Normalized locale-safe itemRef or system.identifier (snake_case/kebab-case -> spaces). */
     static _normalizedItemRef(item) {
-        const raw = item?.flags?.[MODULE_ID]?.itemRef ?? item?.system?.identifier ?? item?.system?.slug ?? "";
+        const raw = item?.flags?.[MODULE_ID]?.itemRef ?? item?.system?.identifier ?? item?.system?.slug ?? item?.slug ?? "";
         return String(raw).toLowerCase().replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
     }
 

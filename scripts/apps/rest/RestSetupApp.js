@@ -17,6 +17,7 @@ import {
 } from "../../services/camp/props/CompoundCampPlacer.js";
 import { CraftingDelegate } from "../delegates/crafting/CraftingDelegate.js";
 import { MealDelegate } from "../delegates/meal/MealDelegate.js";
+import { clearOrphanedSustenanceDragGhosts } from "../delegates/meal/SustenanceMeterBinding.js";
 import { CopySpellDelegate } from "../delegates/crafting/CopySpellDelegate.js";
 import {
     publishCampProgress
@@ -499,7 +500,7 @@ export class RestSetupApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
 
     async close(options = {}) {
-
+        clearOrphanedSustenanceDragGhosts();
         CampfireMakeCampDialog.closeIfOpen();
         this._cancelCampPlacementCanvasMode();
         this._tearDownCampfireEmbed();

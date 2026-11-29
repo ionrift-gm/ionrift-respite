@@ -5,6 +5,13 @@
 
 const DRAG_THRESHOLD = 6;
 
+export function clearOrphanedSustenanceDragGhosts() {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    for (const node of document.querySelectorAll(".sust-drag-ghost")) {
+        node.remove?.();
+    }
+}
+
 export function sustenanceActorId(target, app) {
     const fromButton = target?.dataset?.actorId;
     if (fromButton) return fromButton;
@@ -14,6 +21,7 @@ export function sustenanceActorId(target, app) {
 }
 
 export function bindSustenanceMeters(app, root) {
+    clearOrphanedSustenanceDragGhosts();
     if (!root?.querySelectorAll) return;
     for (const panel of root.querySelectorAll(".sust-diegetic")) {
         bindPanel(app, panel);
@@ -28,6 +36,24 @@ function bindPanel(app, panel) {
 
     const clearMarks = () => {
         panel.querySelectorAll(".drop-on").forEach(node => node.classList.remove("drop-on"));
+    };
+
+    const cleanupWindowListeners = (state) => {
+        if (!state || typeof window === "undefined" || typeof window.removeEventListener !== "function") return;
+        if (state.onWindowUp) window.removeEventListener("pointerup", state.onWindowUp, true);
+        if (state.onWindowCancel) window.removeEventListener("pointercancel", state.onWindowCancel, true);
+        if (state.onWindowBlur) window.removeEventListener("blur", state.onWindowBlur);
+    };
+
+    const abortDrag = () => {
+        if (!drag) return;
+        const current = drag;
+        drag = null;
+        cleanupWindowListeners(current);
+        current.crumb?.classList?.remove("dragging");
+        current.ghost?.remove();
+        clearOrphanedSustenanceDragGhosts();
+        clearMarks();
     };
 
     const zoneUnder = (x, y, kind) => {
@@ -77,7 +103,8 @@ function bindPanel(app, panel) {
         if (!crumb || crumb.disabled || event.button !== 0) return;
         event.preventDefault();
         event.stopPropagation();
-        drag = {
+        abortDrag();
+        const state = {
             pointerId: event.pointerId,
             crumb,
             x: event.clientX,
@@ -90,19 +117,44 @@ function bindPanel(app, panel) {
             available: crumb.dataset.available,
             sources: crumb.dataset.sources,
             actorId: sustenanceActorId(crumb, app) || panel.dataset.sustenanceActor || "",
-            zone: null
+            zone: null,
+            onWindowUp: null,
+            onWindowCancel: null,
+            onWindowBlur: null
         };
+        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            state.onWindowUp = (e) => {
+                if (!drag || e.pointerId !== state.pointerId) return;
+                if (panel.isConnected === false) {
+                    abortDrag();
+                }
+            };
+            state.onWindowCancel = (e) => {
+                if (!drag || e.pointerId !== state.pointerId) return;
+                abortDrag();
+            };
+            state.onWindowBlur = () => abortDrag();
+            window.addEventListener("pointerup", state.onWindowUp, true);
+            window.addEventListener("pointercancel", state.onWindowCancel, true);
+            window.addEventListener("blur", state.onWindowBlur);
+        }
+        drag = state;
         crumb.setPointerCapture?.(event.pointerId);
     });
 
     panel.addEventListener("pointermove", (event) => {
         if (!drag || event.pointerId !== drag.pointerId) return;
+        if (panel.isConnected === false) {
+            abortDrag();
+            return;
+        }
         if (!drag.moved) {
             const dx = event.clientX - drag.x;
             const dy = event.clientY - drag.y;
             if ((dx * dx) + (dy * dy) < DRAG_THRESHOLD * DRAG_THRESHOLD) return;
             drag.moved = true;
             drag.crumb.classList.add("dragging");
+            clearOrphanedSustenanceDragGhosts();
             drag.ghost = liftGhost(drag.crumb, event.clientX, event.clientY);
         }
         if (drag.ghost) moveGhost(drag.ghost, event.clientX, event.clientY);
@@ -116,8 +168,10 @@ function bindPanel(app, panel) {
         if (!drag || event.pointerId !== drag.pointerId) return;
         const current = drag;
         drag = null;
+        cleanupWindowListeners(current);
         current.crumb.classList.remove("dragging");
         current.ghost?.remove();
+        clearOrphanedSustenanceDragGhosts();
         clearMarks();
         event.preventDefault();
         event.stopPropagation();
@@ -136,9 +190,6 @@ function bindPanel(app, panel) {
 
     panel.addEventListener("pointercancel", (event) => {
         if (!drag || event.pointerId !== drag.pointerId) return;
-        drag.crumb.classList.remove("dragging");
-        drag.ghost?.remove();
-        clearMarks();
-        drag = null;
+        abortDrag();
     });
 }

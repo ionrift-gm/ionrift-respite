@@ -53,6 +53,7 @@ export async function writeFastFlipAfk(characterId, isAfk) {
     if (characterId === "gm") return;
     const tokens = getTokenDocumentsForActor(characterId);
     for (const doc of tokens) {
+        if (!game.user?.isGM && !doc.isOwner) continue;
         const current = !!doc.getFlag(MODULE_ID, FLAG_KEY);
         if (current === isAfk) continue;
         await doc.setFlag(MODULE_ID, FLAG_KEY, isAfk);

@@ -59,12 +59,27 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
 
     const uses = getEffectiveItemUses(item);
     const qty = item.system?.quantity ?? 1;
+    const keepEmptyVessel = ItemClassifier.isReusableWaterVessel(item) || item.system?.uses?.autoDestroy === false;
     let consumed = 0;
 
     if (wholeUnit) {
         consumed = Math.min(amount, qty);
         if (qty - consumed > 0) {
             await item.update({ "system.quantity": qty - consumed });
+        } else if (keepEmptyVessel) {
+            const maxPints = uses?.max ?? 8;
+            const emptyUpdate = { "system.quantity": 1 };
+            if (uses?.isFlagBacked || !item.system?.uses) {
+                emptyUpdate[`flags.${MODULE_ID}.uses`] = { value: 0, max: maxPints };
+                if (item.flags?.[MODULE_ID]?.waterPints !== undefined) {
+                    emptyUpdate[`flags.${MODULE_ID}.waterPints`] = 0;
+                }
+            } else if (uses?.isV5) {
+                emptyUpdate["system.uses.spent"] = maxPints;
+            } else {
+                emptyUpdate["system.uses.value"] = 0;
+            }
+            await item.update(emptyUpdate);
         } else {
             await actor.deleteEmbeddedDocuments("Item", [item.id]);
         }
@@ -77,7 +92,9 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
         const totalAvailable = currentCharges + Math.max(0, qty - 1) * uses.max;
 
         if (totalAvailable <= 0) {
-            await actor.deleteEmbeddedDocuments("Item", [item.id]);
+            if (!keepEmptyVessel) {
+                await actor.deleteEmbeddedDocuments("Item", [item.id]);
+            }
             return 0;
         }
 
@@ -85,6 +102,24 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
         const remainingTotal = totalAvailable - consumed;
 
         if (remainingTotal <= 0) {
+            if (keepEmptyVessel) {
+                const emptyUpdate = {};
+                if (uses.isFlagBacked) {
+                    emptyUpdate[`flags.${MODULE_ID}.uses`] = { value: 0, max: uses.max };
+                    if (item.flags?.[MODULE_ID]?.waterPints !== undefined) {
+                        emptyUpdate[`flags.${MODULE_ID}.waterPints`] = 0;
+                    }
+                } else if (uses.isV5) {
+                    emptyUpdate["system.uses.spent"] = uses.max;
+                } else {
+                    emptyUpdate["system.uses.value"] = 0;
+                }
+                if (qty !== 1) {
+                    emptyUpdate["system.quantity"] = 1;
+                }
+                await item.update(emptyUpdate);
+                return consumed;
+            }
             await actor.deleteEmbeddedDocuments("Item", [item.id]);
             return consumed;
         }
@@ -95,6 +130,9 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
 
         if (uses.isFlagBacked) {
             chargeUpdate[`flags.${MODULE_ID}.uses`] = { value: newCharges, max: uses.max };
+            if (item.flags?.[MODULE_ID]?.waterPints !== undefined) {
+                chargeUpdate[`flags.${MODULE_ID}.waterPints`] = newCharges;
+            }
         } else if (uses.isV5) {
             chargeUpdate["system.uses.spent"] = uses.max - newCharges;
         } else {
@@ -113,6 +151,11 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
     consumed = Math.min(amount, qty);
     if (qty - consumed > 0) {
         await item.update({ "system.quantity": qty - consumed });
+    } else if (keepEmptyVessel) {
+        await item.update({
+            "system.quantity": 1,
+            [`flags.${MODULE_ID}.uses`]: { value: 0, max: 8 }
+        });
     } else {
         await actor.deleteEmbeddedDocuments("Item", [item.id]);
     }

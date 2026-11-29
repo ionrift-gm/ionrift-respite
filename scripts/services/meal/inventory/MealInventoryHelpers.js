@@ -42,10 +42,13 @@ export function getEffectiveItemUses(item) {
         };
     }
 
-    if (ItemClassifier.isEquipmentWaterVessel(item)) {
-        const flagUses = item.flags?.[MODULE_ID]?.uses;
+    if (ItemClassifier.isEquipmentWaterVessel(item) || ItemClassifier.isReusableWaterVessel(item)) {
+        const modFlags = item.flags?.[MODULE_ID] ?? {};
+        const flagUses = modFlags.uses;
         const max = Number(flagUses?.max) > 0 ? Number(flagUses.max) : EQUIPMENT_WATER_VESSEL_PINTS;
-        const rawVal = flagUses?.value;
+        const rawVal = (modFlags.waterPints !== null && modFlags.waterPints !== undefined)
+            ? modFlags.waterPints
+            : flagUses?.value;
         const current = (rawVal !== null && rawVal !== undefined)
             ? Math.max(0, Number(rawVal) || 0)
             : max;
@@ -76,7 +79,7 @@ export function getItemAvailableUnits(item) {
     if (uses.max === 1) {
         return qty > 1 ? qty : Math.min(qty, uses.current);
     }
-    return uses.current + (qty - 1) * uses.max;
+    return uses.current + Math.max(0, qty - 1) * uses.max;
 }
 
 /**
