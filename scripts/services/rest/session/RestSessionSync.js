@@ -181,6 +181,13 @@ export function emitRestSessionSync(restType, state = {}) {
  */
 export function emitRestSessionStarted(restType, data = {}) {
     Hooks.callAll("ionrift.respite.sleepStarted", hookIdentity(restType));
+    if (restType === "bivouac" || restType === "downtime") {
+        Hooks?.callAll?.("ionrift.respite.campStart", {
+            ...hookIdentity(restType),
+            terrainTag: data?.terrainTag ?? null,
+            safeRestSpot: Boolean(data?.safePassage ?? data?.safeRestSpot)
+        });
+    }
     const message = {
         type: REST_SESSION_SOCKET_TYPES.STARTED,
         restType,
@@ -197,6 +204,12 @@ export function emitRestSessionStarted(restType, data = {}) {
  */
 export function emitRestSessionResolved(restType, result = {}) {
     Hooks.callAll("ionrift.respite.resolutionEntered", { ...hookIdentity(restType), result });
+    if (restType === "bivouac" || restType === "downtime") {
+        Hooks?.callAll?.("ionrift.respite.campEnd", {
+            reason: "resolved",
+            ...hookIdentity(restType)
+        });
+    }
     const message = {
         type: REST_SESSION_SOCKET_TYPES.RESOLVED,
         restType,
@@ -226,6 +239,12 @@ export function emitRestSessionDismissed(restType) {
 
 export function emitRestSessionAbandoned(restType) {
     Hooks.callAll("ionrift.respite.restCleanup");
+    if (restType === "bivouac" || restType === "downtime") {
+        Hooks?.callAll?.("ionrift.respite.campEnd", {
+            reason: "abandoned",
+            ...hookIdentity(restType)
+        });
+    }
     const message = {
         type: REST_SESSION_SOCKET_TYPES.ABANDONED,
         restType

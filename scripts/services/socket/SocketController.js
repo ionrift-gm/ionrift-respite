@@ -166,6 +166,17 @@ export function emitRestStarted(restData, opts = {}) {
             `Pass the payload directly: emitRestStarted(payload). Station resolver will be empty on player clients.`
         );
     }
+    if (!opts?.targetUserId) {
+        Hooks?.callAll?.("ionrift.respite.campStart", {
+            restType: restData?.restType ?? "long",
+            grittyMode: null,
+            isGritty: false,
+            terrainTag: restData?.terrainTag ?? null,
+            comfort: restData?.comfort ?? null,
+            safeRestSpot: Boolean(restData?.safeRestSpot),
+            restId: restData?.restId ?? null
+        });
+    }
     _emit(SOCKET_TYPES.REST_STARTED, { restData, ...opts });
 }
 
@@ -178,6 +189,14 @@ export function emitRestStarted(restData, opts = {}) {
  * @param {{ targetUserId?: string }} [opts]
  */
 export function emitRestResolved(opts = {}) {
+    if (!opts?.targetUserId) {
+        Hooks?.callAll?.("ionrift.respite.campEnd", {
+            reason: "resolved",
+            restType: "long",
+            grittyMode: null,
+            isGritty: false
+        });
+    }
     _emit(SOCKET_TYPES.REST_RESOLVED, opts);
 }
 
@@ -186,6 +205,12 @@ export function emitRestResolved(opts = {}) {
  */
 export function emitRestAbandoned() {
     Hooks.callAll("ionrift.respite.restCleanup");
+    Hooks?.callAll?.("ionrift.respite.campEnd", {
+        reason: "abandoned",
+        restType: "long",
+        grittyMode: null,
+        isGritty: false
+    });
     _emit(SOCKET_TYPES.REST_ABANDONED);
 }
 
