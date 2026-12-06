@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.5.2] - 2026-12-06
+
+### Fixed
+- Rest rejoin and GM indicator bars now sit above the macro hotbar when expanded.
+
 ## [4.5.1] - 2026-11-29
 
 ### Changed
