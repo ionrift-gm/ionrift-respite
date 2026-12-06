@@ -5,7 +5,7 @@
 
 #respite-rejoin-bar {
     position: fixed;
-    bottom: 1rem;
+    bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -20,6 +20,7 @@
     font-size: 0.85rem;
     backdrop-filter: blur(8px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    transition: bottom 0.18s ease;
 }
 
 #respite-rejoin-bar i {
@@ -44,7 +45,7 @@
 /* Short Rest rejoin bar (player closed window, rest still active) */
 #respite-short-rest-rejoin-bar {
     position: fixed;
-    bottom: 1rem;
+    bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -60,6 +61,7 @@
     backdrop-filter: blur(8px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     animation: prep-fade-in 0.4s ease-out;
+    transition: bottom 0.18s ease;
 }
 
 #respite-short-rest-rejoin-bar i {
@@ -83,7 +85,7 @@
 
 #respite-prep-bar {
     position: fixed;
-    bottom: 1rem;
+    bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -99,6 +101,7 @@
     backdrop-filter: blur(8px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     animation: prep-fade-in 0.4s ease-out;
+    transition: bottom 0.18s ease;
 }
 #respite-prep-bar i {
     color: rgba(240, 192, 64, 0.8);
@@ -120,7 +123,7 @@
 
 #respite-gm-rest-bar {
     position: fixed;
-    bottom: 1rem;
+    bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -136,6 +139,7 @@
     backdrop-filter: blur(8px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     animation: prep-fade-in 0.4s ease-out;
+    transition: bottom 0.18s ease;
 }
 
 #respite-gm-rest-bar i {
@@ -178,7 +182,7 @@
 /* GM short rest indicator bar (short rest window closed, rest still active) */
 #respite-gm-short-rest-bar {
     position: fixed;
-    bottom: 1rem;
+    bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 1000;
@@ -194,6 +198,16 @@
     backdrop-filter: blur(8px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     animation: prep-fade-in 0.4s ease-out;
+    transition: bottom 0.18s ease;
+}
+
+body.ionrift-cinematic-active #respite-rejoin-bar,
+body.ionrift-cinematic-active #respite-short-rest-rejoin-bar,
+body.ionrift-cinematic-active #respite-prep-bar,
+body.ionrift-cinematic-active #respite-gm-rest-bar,
+body.ionrift-cinematic-active #respite-gm-short-rest-bar {
+    opacity: 0 !important;
+    pointer-events: none !important;
 }
 
 #respite-gm-short-rest-bar i {
