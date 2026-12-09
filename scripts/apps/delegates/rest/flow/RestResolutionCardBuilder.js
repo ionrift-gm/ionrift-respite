@@ -939,7 +939,8 @@ export const RestResolutionCardMethods = {
             totalLossCount
         };
 
-        const cardHtml = await renderTemplate("modules/ionrift-respite/templates/master-rest-card.hbs", templateData);
+        const renderTpl = globalThis.foundry?.applications?.handlebars?.renderTemplate ?? globalThis.renderTemplate;
+        const cardHtml = await renderTpl("modules/ionrift-respite/templates/master-rest-card.hbs", templateData);
 
         await ChatMessage.create({
             content: cardHtml,

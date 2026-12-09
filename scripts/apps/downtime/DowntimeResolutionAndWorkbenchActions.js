@@ -494,7 +494,8 @@ export class DowntimeResolutionActions {
             this._fireLevel,
             effectiveCampComfort
         );
-        const cardHtml = await renderTemplate("modules/ionrift-respite/templates/downtime/master-card.hbs", templateData);
+        const renderTpl = globalThis.foundry?.applications?.handlebars?.renderTemplate ?? globalThis.renderTemplate;
+        const cardHtml = await renderTpl("modules/ionrift-respite/templates/downtime/master-card.hbs", templateData);
 
         await ChatMessage.create({
             content: cardHtml,
