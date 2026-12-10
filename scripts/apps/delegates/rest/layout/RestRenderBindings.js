@@ -285,8 +285,9 @@ export class RestRenderBindings {
         // Terrain change: update weather dropdown options
         const terrainSelect = app.element.querySelector('[name="terrain"]');
         if (terrainSelect) {
+            const initialTerrain = terrainSelect.value;
             terrainSelect.addEventListener("change", () => {
-                const prevTerrain = app._selectedTerrain ?? terrainSelect.value;
+                const prevTerrain = app._selectedTerrain ?? initialTerrain;
                 const nextTerrain = terrainSelect.value;
                 if (prevTerrain === nextTerrain) return;
                 void app._onSetupTerrainChanged(prevTerrain, nextTerrain);

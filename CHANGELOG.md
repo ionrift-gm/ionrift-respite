@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.5.3] - 2026-12-09
+
+### Fixed
+- Night watch check rolls stay private to the GM, and night checks and the event pool filter summary show the terrain name instead of its internal key.
+- Completing a rest on Foundry V14 posts the rest resolution summary card to chat cleanly.
+- Selecting a terrain on Make Camp setup applies on the first change in a new world, and camp disaster difficulty badges show Standard DC across decision steps before any adjustment.
+
 ## [4.5.2] - 2026-12-06
 
 ### Fixed
