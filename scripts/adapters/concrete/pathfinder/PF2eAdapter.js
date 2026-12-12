@@ -479,12 +479,46 @@ export class PF2eAdapter extends SystemAdapter {
     }
 
     getCurrency(actor) {
-        return actor.system?.currency?.gp ?? 0;
+        const invCoins = actor?.inventory?.coins;
+        if (invCoins && typeof invCoins === "object") {
+            const total =
+                (Number(invCoins.pp) || 0) * 10 +
+                (Number(invCoins.gp) || 0) +
+                (Number(invCoins.sp) || 0) * 0.1 +
+                (Number(invCoins.cp) || 0) * 0.01;
+            return parseFloat(total.toFixed(2));
+        }
+        return actor?.system?.currency?.gp ?? 0;
     }
 
     async deductCurrency(actor, amount) {
+        const costGp = Math.max(0, Number(amount) || 0);
+        if (costGp <= 0) return;
+
+        const econMod = globalThis.game?.modules?.get?.("ionrift-economy");
+        const econAdapter = econMod?.active ? globalThis.game?.ionrift?.economy?.adapter : null;
+        if (typeof econAdapter?.removeActorCurrency === "function" && typeof actor?.inventory?.removeCoins === "function") {
+            await econAdapter.removeActorCurrency(actor, costGp);
+            return;
+        }
+        if (typeof actor?.inventory?.removeCoins === "function") {
+            let remCp = Math.round(costGp * 100);
+            const gp = Math.floor(remCp / 100);
+            remCp -= gp * 100;
+            const sp = Math.floor(remCp / 10);
+            remCp -= sp * 10;
+            const coins = {};
+            if (gp > 0) coins.gp = gp;
+            if (sp > 0) coins.sp = sp;
+            if (remCp > 0) coins.cp = remCp;
+            if (Object.keys(coins).length > 0) {
+                await actor.inventory.removeCoins(coins, { byValue: true });
+            }
+            return;
+        }
+
         const current = this.getCurrency(actor);
-        const next = Math.max(0, current - amount);
+        const next = Math.max(0, current - costGp);
         await actor.update({ "system.currency.gp": next });
     }
 
