@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.5.3] - 2026-12-13
+
+### Fixed
+- Night watch checks now roll privately to the GM.
+- Terrain names now display properly in night watch checks and the event pool filter.
+- Fixed the rest summary chat card on Foundry V14.
+- Terrain selection in Make Camp setup now applies on the first change in a new world.
+- Camp disaster difficulty badges now show Standard DC before any adjustments.
+- Characters with a Not Needed diet can now ready up normally.
+- Pathfinder 2e currency deductions now count all coin types.
+- Suspending an encounter no longer resumes a rest awaiting combat.
+
 ## [4.5.2] - 2026-12-06
 
 ### Fixed

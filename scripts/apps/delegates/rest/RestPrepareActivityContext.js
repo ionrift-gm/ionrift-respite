@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../../../data/moduleId.js";
+import { ItemClassifier } from "../../../services/party/ItemClassifier.js";
 import {
     SKILL_NAMES, ACTIVITY_ICONS, getStationsForTerrain, getActivityAdvisory,
     buildActivityAssignments, applyActivityPortraitAssignments, foldOrphanedAssignmentsOntoOther
@@ -518,9 +519,12 @@ export function buildRosterAndOverview(app, partyActors, characterStatuses, hero
         const totalCharacters = partyActors.length;
         const resolvedCount = characterStatuses.filter(c => c.source !== "pending").length;
         const trackFoodSetting = game.settings.get(MODULE_ID, "trackFood");
+        const sustenanceActors = partyActors.filter(a => a && ItemClassifier.participatesInSustenance(a));
+        const sustenanceCharacterCount = sustenanceActors.length;
+        const submittedSustenanceCount = sustenanceActors.filter(a => app._activityMealRationsSubmitted?.has(a.id)).length;
         const allRationsSubmitted = !trackFoodSetting
             || app._isTotM  // TotM: rations are collected in the dedicated Meal phase, not activity-phase station tabs
-            || (app._activityMealRationsSubmitted?.size ?? 0) >= totalCharacters;
+            || submittedSustenanceCount >= sustenanceCharacterCount;
         const hasPendingTraining = (app._trainingStates?.size > 0)
             || [...(app._characterChoices?.entries() ?? [])].some(
                 ([charId, actId]) => actId === "act_train" && !app._earlyResults?.has(charId)
@@ -541,17 +545,17 @@ export function buildRosterAndOverview(app, partyActors, characterStatuses, hero
                       viewerHasSubmitted,
                       trackFood: !!trackFoodSetting,
                       simpleStations: isSimpleStationsMode(),
-                      mealRationsSubmitted: app._activityMealRationsSubmitted?.size ?? 0,
+                      mealRationsSubmitted: submittedSustenanceCount,
                       activityProgressPercent:
                           totalCharacters > 0
                               ? Math.round((resolvedCount / totalCharacters) * 100)
                               : 0,
                       mealRationsProgressPercent:
-                          totalCharacters > 0
+                          sustenanceCharacterCount > 0
                               ? Math.round(
-                                    ((app._activityMealRationsSubmitted?.size ?? 0) / totalCharacters) * 100
+                                    (submittedSustenanceCount / sustenanceCharacterCount) * 100
                                 )
-                              : 0
+                              : 100
                   }
                 : null;
 

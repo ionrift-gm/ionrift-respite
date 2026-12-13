@@ -1,4 +1,5 @@
-import { postRollAndSettle, presentRoll } from "/modules/ionrift-library/scripts/services/rolls/DiceSettle.js";
+import { presentRoll } from "/modules/ionrift-library/scripts/services/rolls/DiceSettle.js";
+import { postGmRollAndSettle } from "../../utils/gmRollMessage.js";
 import { fireEncounterDcNudge } from "../delegates/camp/CampLogisticsDelegate.js";
 import { getPartyActors } from "../../services/party/partyActors.js";
 import { ActivityRegistry } from "../../data/downtime/ActivityRegistry.js";
@@ -557,6 +558,7 @@ export class DowntimeActivityAndNightActions {
         const sentryActor = mods.sentryActor ?? party[0] ?? null;
         const pp = sentryActor?.system?.skills?.prc?.passive ?? sentryActor?.system?.attributes?.passive?.perception ?? 10;
         const sentrySurprised = mods.hasActiveGuard ? false : pp < 12;
+        const terrainLabel = TerrainRegistry.get(this._terrainTag)?.label ?? this._terrainTag;
 
         if (triggered) {
             const resolver = await this._getEventResolver();
@@ -582,7 +584,7 @@ export class DowntimeActivityAndNightActions {
                 } else {
                     eventObj = {
                         title: game.i18n.localize("ionrift-respite.downtimeLedger.wildernessDisaster"),
-                        description: game.i18n.format("ionrift-respite.downtimeLedger.criticalDisasterStrikes", { terrain: this._terrainTag }),
+                        description: game.i18n.format("ionrift-respite.downtimeLedger.criticalDisasterStrikes", { terrain: terrainLabel }),
                         category: "disaster",
                         isDisaster: true,
                         terrainTag: this._terrainTag,
@@ -590,9 +592,9 @@ export class DowntimeActivityAndNightActions {
                         sentrySurprised
                     };
                 }
-                await postRollAndSettle(roll, {
+                await postGmRollAndSettle(roll, {
                     speaker: { alias: "Night Watch" },
-                    flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${this._terrainTag}) threshold ${targetDC}<br><em style="color:#e74c3c;">Natural 1: Disaster strikes the camp! (${eventObj.title})</em>`,
+                    flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${terrainLabel}) threshold ${targetDC}<br><em style="color:#e74c3c;">Natural 1: Disaster strikes the camp! (${eventObj.title})</em>`,
                     whisper: game.users.filter(u => u.isGM).map(u => u.id)
                 });
             } else {
@@ -616,9 +618,9 @@ export class DowntimeActivityAndNightActions {
                         sentryName: sentryActor?.name ?? "Camp Watch",
                         sentrySurprised
                     };
-                    await postRollAndSettle(roll, {
+                    await postGmRollAndSettle(roll, {
                         speaker: { alias: "Night Watch" },
-                        flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${this._terrainTag}) threshold ${targetDC}<br><em>${catalogEvent.name}</em> triggered (roll ${rollTotal} below threshold).`,
+                        flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${terrainLabel}) threshold ${targetDC}<br><em>${catalogEvent.name}</em> triggered (roll ${rollTotal} below threshold).`,
                         whisper: game.users.filter(u => u.isGM).map(u => u.id)
                     });
                 } else {
@@ -626,7 +628,7 @@ export class DowntimeActivityAndNightActions {
                     category = "encounter";
                     eventObj = {
                         title: game.i18n.localize("ionrift-respite.downtimeLedger.improvisedEncounter"),
-                        description: game.i18n.format("ionrift-respite.downtimeLedger.improvisedEncounterNoEvents", { targetDC, rollTotal, terrain: this._terrainTag }),
+                        description: game.i18n.format("ionrift-respite.downtimeLedger.improvisedEncounterNoEvents", { targetDC, rollTotal, terrain: terrainLabel }),
                         category: "encounter",
                         isDisaster: false,
                         terrainTag: this._terrainTag,
@@ -634,17 +636,17 @@ export class DowntimeActivityAndNightActions {
                         sentrySurprised,
                         adHoc: true
                     };
-                    await postRollAndSettle(roll, {
+                    await postGmRollAndSettle(roll, {
                         speaker: { alias: "Night Watch" },
-                        flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${this._terrainTag}) threshold ${targetDC}<br><em>Roll ${rollTotal} below threshold. Run your own scenario at the table.</em>`,
+                        flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${terrainLabel}) threshold ${targetDC}<br><em>Roll ${rollTotal} below threshold. Run your own scenario at the table.</em>`,
                         whisper: game.users.filter(u => u.isGM).map(u => u.id)
                     });
                 }
             }
         } else {
-            await postRollAndSettle(roll, {
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
-                flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${this._terrainTag}) threshold ${targetDC}<br>${rollTotal} meets or beats the threshold. The night passes without incident.`,
+                flavor: `<strong>${game.i18n.localize("ionrift-respite.downtimeLedger.nightCheck")}</strong> (${terrainLabel}) threshold ${targetDC}<br>${rollTotal} meets or beats the threshold. The night passes without incident.`,
                 whisper: game.users.filter(u => u.isGM).map(u => u.id)
             });
         }
@@ -687,7 +689,7 @@ export class DowntimeActivityAndNightActions {
         const terrainLabel = TerrainRegistry.get(this._terrainTag)?.label ?? this._terrainTag;
 
         if (triggered) {
-            await postRollAndSettle(roll, {
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
                 flavor: game.i18n.format("ionrift-respite.nightWatch.improvise.triggered", {
                     terrain: terrainLabel,
@@ -712,7 +714,7 @@ export class DowntimeActivityAndNightActions {
                 adHoc: true
             };
         } else {
-            await postRollAndSettle(roll, {
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
                 flavor: game.i18n.format("ionrift-respite.nightWatch.improvise.quiet", {
                     terrain: terrainLabel,

@@ -39,6 +39,7 @@ import {
     emitTreeRollResult
 } from "../../../../services/socket/SocketController.js";
 import { getPartyActors } from "../../../../services/party/partyActors.js";
+import { ItemClassifier } from "../../../../services/party/ItemClassifier.js";
 import { MODULE_ID } from "../../../../data/moduleId.js";
 
 export class RestFlowActions {
@@ -414,8 +415,11 @@ export class RestFlowActions {
         const terrainTag = app._engine?.terrainTag ?? "forest";
         const terrainMealRules = TerrainRegistry.getDefaults(terrainTag)?.mealRules ?? {};
         const hasMealRules = terrainMealRules.waterPerDay > 0 || terrainMealRules.foodPerDay > 0;
+        const partyActors = getPartyActors();
+        const partyNeedsSustenance = partyActors.length === 0
+            || partyActors.some(a => ItemClassifier.participatesInSustenance(a));
 
-        if (trackFood && hasMealRules) {
+        if (trackFood && hasMealRules && partyNeedsSustenance) {
             // Sustenance is already assigned in this panel. Consume it and enter night.
             app._mealChoices = app._mealChoices ?? new Map();
             app._daysSinceLastRest = app._daysSinceLastRest ?? 1;

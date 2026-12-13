@@ -17,6 +17,7 @@ import { resolveSkillDisplayName } from "../../../services/events/resolve/Pf2eEv
 import { getPartyActors } from "../../../services/party/partyActors.js";
 import { MODULE_ID } from "../../../data/moduleId.js";
 import { _refreshGmRestIndicator } from "../../../module.js";
+import { postGmRollAndSettle } from "../../../utils/gmRollMessage.js";
 
 export const eventsTreeAndPoolActions = {
     beginEventsCommit() {
@@ -169,7 +170,7 @@ export const eventsTreeAndPoolActions = {
         const terrainLabel = TerrainRegistry.get(terrainTag)?.label ?? terrainTag;
 
         if (triggered) {
-            await roll.toMessage({
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
                 flavor: game.i18n.format("ionrift-respite.nightWatch.improvise.triggered", {
                     terrain: terrainLabel,
@@ -192,7 +193,7 @@ export const eventsTreeAndPoolActions = {
                 adHoc: true
             }];
         } else {
-            await roll.toMessage({
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
                 flavor: game.i18n.format("ionrift-respite.nightWatch.improvise.quiet", {
                     terrain: terrainLabel,

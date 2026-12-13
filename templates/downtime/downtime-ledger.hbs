@@ -787,7 +787,7 @@
                                 {{/if}}
                             </div>
                         </div>
-                        {{#if ../showSustenanceStep}}
+                        {{#if (and ../showSustenanceStep sustenanceRequired)}}
                         {{#if (or isCommitted budget.isComplete)}}
                         <div class="rest-step-pacing">
                             <button type="button" class="btn-step-next" data-action="switchWorkflow" data-step="sustenance">
@@ -916,7 +916,7 @@
                     {{/if}}
 
                     {{!-- TIER 3: Sustenance --}}
-                    {{#if ../showSustenanceStep}}
+                    {{#if (and ../showSustenanceStep sustenanceRequired)}}
                     <div class="downtime-tier-card tier-food {{#if hasDehydrationRisk}}dehydration{{else if hasStarvationRisk}}starvation{{/if}}">
                         {{#if (eq ../selectedWorkflowStep "sustenance")}}
                         {{!-- Diegetic two-column pile/vessel (mock target) --}}

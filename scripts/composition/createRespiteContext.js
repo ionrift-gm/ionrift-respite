@@ -22,6 +22,7 @@ import { ItemClassifier } from "../services/party/ItemClassifier.js";
 import { DietConfigApp } from "../apps/meal/DietConfigApp.js";
 import { ItemProvisionsApp } from "../apps/meal/ItemProvisionsApp.js";
 import { ProvisionsAuditScanner } from "../services/meal/provisions/ProvisionsAuditScanner.js";
+import { EconomySinkBridge } from "../services/economy/EconomySinkBridge.js";
 import {
     setDetectMagicInventoryGlowAdapter,
     getDetectMagicInventoryGlowAdapter
@@ -288,6 +289,7 @@ export function createRespiteContext(runtime) {
         openItemConfig: (item = null) => ItemProvisionsApp.openForItem(item),
         openItemAuditor: () => ItemProvisionsApp.openAuditor(),
         ProvisionsAuditScanner,
+        economy: EconomySinkBridge,
         get isRestActive() {
             return Boolean(
                 runtime.respiteFlowActive

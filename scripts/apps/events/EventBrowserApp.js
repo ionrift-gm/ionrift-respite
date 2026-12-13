@@ -101,10 +101,18 @@ export class EventBrowserApp extends foundry.applications.api.ApplicationV2 {
                 </optgroup>`)
             .join("");
 
+        const activeFilterLabel = context.activeFilter
+            ? ((context.terrainOptionGroups ?? [])
+                .flatMap(g => g.options ?? [])
+                .find(o => o.value === context.activeFilter)?.label
+                ?? TerrainRegistry.get(context.activeFilter)?.label
+                ?? context.activeFilter)
+            : null;
+
         const terrainCountLabel = context.activeFilter && context.terrainPoolCount !== null
             ? " " + game.i18n.format("ionrift-respite.eventBrowser.terrainCountLabel", {
                 count: context.terrainPoolCount,
-                filter: context.activeFilter
+                filter: activeFilterLabel
             })
             : "";
 

@@ -15,6 +15,7 @@ import { ItemOutcomeHandler } from "../../../../services/crafting/outcomes/ItemO
 import { purgeDetectMagicRestArtifacts } from "../../crafting/DetectMagicDelegate.js";
 import { SoundDelegate } from "../SoundDelegate.js";
 import { getPartyActors } from "../../../../services/party/partyActors.js";
+import { ItemClassifier } from "../../../../services/party/ItemClassifier.js";
 import { MODULE_ID } from "../../../../data/moduleId.js";
 
 export class RestResolveDelegate {
@@ -389,11 +390,14 @@ export class RestResolveDelegate {
         if (app._mealResults?.length || mealExhaustionFloors.size) {
             for (const outcome of app._outcomes) {
                 if (!outcome.recovery) continue;
+                const outcomeActor = game.actors?.get?.(outcome.characterId) ?? null;
                 const floor = mealExhaustionFloors.get(outcome.characterId)
-                    ?? mealExhaustionFloorFor(game.actors.get(outcome.characterId));
+                    ?? mealExhaustionFloorFor(outcomeActor);
                 const mr = app._mealResults?.find(r => r.characterId === outcome.characterId);
                 const mealExh = mr?.mealExhaustionApplied ?? floor ?? 0;
-                if (!mr?.ate || !mr?.drank || mealExh > 0 || floor > 0) {
+                const exemptFromMeals = mr?.exempt === true
+                    || Boolean(outcomeActor && !ItemClassifier.participatesInSustenance(outcomeActor));
+                if (!exemptFromMeals && (!mr?.ate || !mr?.drank || mealExh > 0 || floor > 0)) {
                     outcome.recovery.noFoodOrWater = true;
                 }
                 if (mealExh > 0 || floor > 0) {

@@ -21,6 +21,23 @@ import { buildFoodOptions, buildWaterOptions, buildAdvisories } from "./MealOpti
  */
 export function getActorMealNeeds(actor, rules = {}) {
     const effectiveRules = { ...MEAL_DEFAULTS, ...rules };
+    if (actor && !ItemClassifier.participatesInSustenance(actor)) {
+        const exemptResult = {
+            foodPerDay: 0,
+            waterPerDay: 0,
+            needsEssence: false,
+            foodMultiplier: 1,
+            waterMultiplier: 1,
+            foodModifier: 0,
+            waterModifier: 0,
+            isModified: false,
+            exempt: true
+        };
+        if (typeof Hooks !== "undefined" && Hooks.callAll) {
+            Hooks.callAll(`${MODULE_ID}.getActorMealNeeds`, actor, exemptResult, effectiveRules);
+        }
+        return exemptResult;
+    }
     const baseFood = effectiveRules.foodPerDay ?? MEAL_DEFAULTS.foodPerDay;
     const baseWater = effectiveRules.waterPerDay ?? MEAL_DEFAULTS.waterPerDay;
 

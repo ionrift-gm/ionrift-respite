@@ -535,8 +535,13 @@ export class DowntimeBatchEngine {
 
             for (const actor of partyActors) {
                 const outcome = characterOutcomes.get(actor.id);
+                if (!ItemClassifier.participatesInSustenance(actor)) {
+                    characterFoodShortfalls.set(actor.id, 0);
+                    characterWaterShortfalls.set(actor.id, 0);
+                    continue;
+                }
                 const mealNeeds = getActorMealNeeds(actor, terrainMealRules);
-                const fpd = Math.max(1, mealNeeds?.foodPerDay ?? 1);
+                const fpd = Math.max(0, mealNeeds?.foodPerDay ?? 1);
                 const wpd = Math.max(0, mealNeeds?.waterPerDay ?? MEAL_DEFAULTS.waterPerDay);
 
                 const alreadyFedDay7 = fedDay7ActorIds.has(actor.id);

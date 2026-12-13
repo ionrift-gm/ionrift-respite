@@ -122,6 +122,7 @@ export class DecisionTreeResolver {
             finalEffects: [],
             finalNarrative: "",
             // Roll tracking (new)
+            treeDcAdj: 0,
             awaitingRolls: false,
             pendingChoice: null,
             pendingRolls: [],
@@ -271,11 +272,18 @@ export class DecisionTreeResolver {
                 const branchNarrative = (failure.narrative ?? "").trim();
                 const branchPrompt = (failure.prompt ?? failure.narrative ?? "").trim();
                 const hasSeparatePrompt = !!(branchNarrative && branchPrompt && branchNarrative !== branchPrompt);
+                const adj = state.treeDcAdj ?? 0;
+                const nextOptions = adj !== 0
+                    ? failure.options.map(opt => (opt.check
+                        ? { ...opt, check: { ...opt.check, dc: Math.max(1, opt.check.dc + adj) } }
+                        : opt))
+                    : failure.options;
                 return {
                     ...state,
                     depth: treeState.depth + 1,
+                    treeDcAdj: adj,
                     prompt: branchPrompt,
-                    options: failure.options,
+                    options: nextOptions,
                     description: branchNarrative,
                     readAloud: branchNarrative || branchPrompt || treeState.readAloud,
                     showDecisionPrompt: hasSeparatePrompt

@@ -15,6 +15,7 @@ import { collectPartyIdentifyEmbedData } from "../delegates/crafting/DetectMagic
 import { RestLedgerApp } from "./RestLedgerApp.js";
 import { _showGmRestIndicator, _refreshGmRestIndicator } from "../../module.js";
 import { getPartyActors } from "../../services/party/partyActors.js";
+import { ItemClassifier } from "../../services/party/ItemClassifier.js";
 import { emitRestSnapshot, emitPhaseChanged } from "../../services/socket/SocketController.js";
 import { MODULE_ID } from "../../data/moduleId.js";
 
@@ -771,12 +772,14 @@ _hydrateTotmCraftStateFromRest(characterId, profession) {
             || Boolean(this._effectiveSafeRestSpot?.() ?? this._engine?.safeRestSpot ?? this._engine?.isSafeHaven);
         const gatherOn = canGatherInTerrain(terrainTag, { safeRestSpot: setupSafeHaven });
         const { gatherDone, activityDone } = dailyChoiceStatus(this, actorId, gatherOn);
+        const actor = game.actors?.get?.(actorId) ?? getPartyActors().find(a => a?.id === actorId) ?? null;
+        const participatesInMeals = !actor || ItemClassifier.participatesInSustenance(actor);
         let trackFoodOn = false;
         let sustenanceDone = false;
         try {
             const mealRules = TerrainRegistry.getDefaults(terrainTag)?.mealRules ?? {};
             const hasMealRules = (mealRules.waterPerDay > 0) || (mealRules.foodPerDay > 0);
-            trackFoodOn = !!game.settings.get(MODULE_ID, "trackFood") && !setupSafeHaven && hasMealRules;
+            trackFoodOn = !!game.settings.get(MODULE_ID, "trackFood") && !setupSafeHaven && hasMealRules && participatesInMeals;
             if (!trackFoodOn) {
                 sustenanceDone = true;
             } else {

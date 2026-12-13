@@ -1,9 +1,10 @@
 import { MODULE_ID } from "../../../data/moduleId.js";
 import { Logger } from "../../../utils/Logger.js";
 import { getPartyActors } from "../../party/partyActors.js";
-import { postRollAndSettle } from "/modules/ionrift-library/scripts/services/rolls/DiceSettle.js";
+import { postGmRollAndSettle } from "../../../utils/gmRollMessage.js";
 import { isPf2eSystem } from "../../camp/gear/Pf2eComfortRules.js";
 import { resolvePf2eEventDC } from "./Pf2eEventRules.js";
+import { TerrainRegistry } from "./TerrainRegistry.js";
 
 /**
  * EventResolver
@@ -76,14 +77,15 @@ export class EventResolver {
         const rollFormula = table?.rollFormula ?? "1d20";
         const roll = await new Roll(rollFormula).evaluate();
         const rawDie = roll.total;
+        const terrainLabel = TerrainRegistry.get(terrainTag)?.label ?? terrainTag;
 
         Logger.log(`[Respite:EventResolver] roll - terrain=${terrainTag}, rawDie=${rawDie}, effectiveDC=${effectiveDC}, passesThreshold=${rawDie >= effectiveDC}`);
 
         if (rawDie === 1) {
-            await postRollAndSettle(roll, {
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
                 flavor: game.i18n.format("ionrift-respite.eventResolver.flavorNat1", {
-                    terrain: terrainTag,
+                    terrain: terrainLabel,
                     dc: effectiveDC
                 }),
                 whisper: game.users.filter(u => u.isGM).map(u => u.id)
@@ -149,10 +151,10 @@ export class EventResolver {
         }
 
         if (rawDie >= effectiveDC) {
-            await postRollAndSettle(roll, {
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
                 flavor: game.i18n.format("ionrift-respite.eventResolver.flavorQuiet", {
-                    terrain: terrainTag,
+                    terrain: terrainLabel,
                     dc: effectiveDC,
                     roll: rawDie
                 }),
@@ -171,10 +173,10 @@ export class EventResolver {
         if (!event) {
             // Pool exhausted or all packs disabled for this terrain
             console.warn(`[Respite:EventResolver] No events available for terrain "${terrainTag}". Check Content Packs settings.`);
-            await postRollAndSettle(roll, {
+            await postGmRollAndSettle(roll, {
                 speaker: { alias: "Night Watch" },
                 flavor: game.i18n.format("ionrift-respite.eventResolver.flavorPoolEmpty", {
-                    terrain: terrainTag,
+                    terrain: terrainLabel,
                     dc: effectiveDC
                 }),
                 whisper: game.users.filter(u => u.isGM).map(u => u.id)
@@ -183,10 +185,10 @@ export class EventResolver {
         }
 
         // Post event roll to chat (GM only)
-        await postRollAndSettle(roll, {
+        await postGmRollAndSettle(roll, {
             speaker: { alias: "Night Watch" },
             flavor: game.i18n.format("ionrift-respite.eventResolver.flavorTriggered", {
-                terrain: terrainTag,
+                terrain: terrainLabel,
                 dc: effectiveDC,
                 name: event.name
             }),
