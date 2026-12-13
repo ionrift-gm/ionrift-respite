@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../../data/moduleId.js";
+import { ItemClassifier } from "../../services/party/ItemClassifier.js";
 import { ActivityRegistry } from "../../data/downtime/ActivityRegistry.js";
 import { buildSkillCheckSummary } from "../../services/downtime/DowntimeSkillCheck.js";
 import { craftPlanNeedsEscape } from "../../services/downtime/craftPlanEscape.js";
@@ -94,7 +95,7 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
                         isDeparture,
                         tooltip
                     });
-                } else if (d > totalDaysWaterNeeded && !isDeparture) {
+                } else if (wpd <= 0 || (d > totalDaysWaterNeeded && !isDeparture)) {
                     const drinkName = game.i18n.localize("ionrift-respite.downtimeLedger.hydrationExempt");
                     const drinkImg = "icons/magic/water/water-drop-swirl-blue.webp";
                     const tooltip = buildSustenanceTooltip({
@@ -453,7 +454,8 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
 
             let trackFoodSetting = true;
             try { trackFoodSetting = !!game.settings.get(MODULE_ID, "trackFood"); } catch { /* ignore */ }
-            const sustenanceRequired = (haven === "wilderness") && trackFoodSetting;
+            const participatesInMeals = ItemClassifier.participatesInSustenance(actor);
+            const sustenanceRequired = (haven === "wilderness") && trackFoodSetting && participatesInMeals;
             const isAllocated = budget.isComplete;
             const isStarving = sustenanceRequired && (foodShortfallDays > 0);
             const isDehydrated = sustenanceRequired && (waterShortfallDays > 0);
@@ -618,6 +620,7 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
                 tier1Done: isCommitted && isAllActivitiesRolled && isAllCraftsResolved,
                 tier2Done: !gatherRequired || (gatheringSummary ? gatheringSummary.isAllRolled : true),
                 tier3Done: mealsLocked,
+                sustenanceRequired,
                 mealsLocked,
                 isFullySubmitted: isReady,
                 isAllocated,
