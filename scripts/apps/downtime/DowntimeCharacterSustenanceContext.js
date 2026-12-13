@@ -587,6 +587,26 @@ export function buildCharacterSustenanceData(app, actor, {
                             tooltip
                         });
                         dailyFoodRecord.push({ isDual: selectedDepartureMeal.isDual, name: mealName, img: mealImg });
+                    } else if (fpd <= 0) {
+                        const mealName = game.i18n.localize("ionrift-respite.downtimeLedger.suppliesExempt");
+                        const mealImg = "icons/consumables/food/bread-loaf-round-white.webp";
+                        const tooltip = buildSustenanceTooltip({
+                            day: d,
+                            type: game.i18n.localize("ionrift-respite.downtimeLedger.departureRation"),
+                            name: mealName,
+                            img: mealImg,
+                            detail: game.i18n.localize("ionrift-respite.downtimeLedger.noCampProvisionsRequired")
+                        });
+                        foodDailyPips.push({
+                            day: d,
+                            isFed: true,
+                            img: mealImg,
+                            name: mealName,
+                            icon: "fas fa-check",
+                            isDeparture: true,
+                            tooltip
+                        });
+                        dailyFoodRecord.push({ isDual: false, name: mealName, img: mealImg });
                     } else {
                         // Day 7 routine food needed
                         let dayUnitsNeeded = fpd;
@@ -685,8 +705,8 @@ export function buildCharacterSustenanceData(app, actor, {
                             tooltip
                         });
                         dailyFoodRecord.push({ isDual: false, name: mealName, img: mealImg });
-                    } else if (d > days1to6Needed) {
-                        // Supplies exempt by GM logistics setting
+                    } else if (fpd <= 0 || d > days1to6Needed) {
+                        // Supplies exempt by GM logistics setting or actor diet
                         const mealName = game.i18n.localize("ionrift-respite.downtimeLedger.suppliesExempt");
                         const mealImg = "icons/consumables/food/bread-loaf-round-white.webp";
                         const tooltip = buildSustenanceTooltip({

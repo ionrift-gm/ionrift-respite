@@ -11,6 +11,7 @@ import {
     buildTreePlayerRollContext, buildCampActivityRollContext
 } from "../../../services/ui/rollRequest/RollRequestView.js";
 import { getPartyActors } from "../../../services/party/partyActors.js";
+import { ItemClassifier } from "../../../services/party/ItemClassifier.js";
 import { SpoilageClock } from "../../../services/meal/spoilage/SpoilageClock.js";
 import { normalizeBeverageClass, sendoffFromPlaced } from "../../../services/meal/phase/MealOptionBuilder.js";
 import { waterGlassFromPints } from "../../../services/meal/phase/SustenanceEditPlan.js";
@@ -371,6 +372,10 @@ export function buildMealPhaseContext(app, showMealContent) {
 
                 // GM: filter to selected roster character
                 if (app._isGM && app._selectedCharacterId) {
+                    const selectedActor = game.actors.get(app._selectedCharacterId);
+                    if (selectedActor && !ItemClassifier.participatesInSustenance(selectedActor)) {
+                        return [];
+                    }
                     const filtered = allCards.filter(c => c.characterId === app._selectedCharacterId);
                     return filtered.length > 0 ? filtered : allCards.slice(0, 1);
                 }

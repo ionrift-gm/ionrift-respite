@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../../../data/moduleId.js";
 import { Logger } from "../../../utils/Logger.js";
+import { EconomySinkBridge } from "../../economy/EconomySinkBridge.js";
 import { ItemClassifier } from "../../party/ItemClassifier.js";
 import { MealPhaseHandler } from "../../meal/phase/MealPhaseHandler.js";
 
@@ -39,9 +40,12 @@ export class ResourceSinkItemGoldHelper {
         const severity = Math.max(1, Math.min(3, effect.severity ?? 1));
         const config = this.GOLD_SEVERITY[severity];
 
+        const goldAdapter = globalThis.game?.ionrift?.respite?.adapter;
         const holdings = [];
         for (const actor of actors) {
-            const gp = actor?.system?.currency?.gp ?? 0;
+            const gp = goldAdapter && typeof goldAdapter.getCurrency === "function"
+                ? goldAdapter.getCurrency(actor)
+                : (actor?.system?.currency?.gp ?? 0);
             if (gp > 0) holdings.push({ actor, gp });
         }
 
@@ -62,7 +66,8 @@ export class ResourceSinkItemGoldHelper {
         const rawPercent = rollResult * config.multiplier;
         const clampedPercent = Math.min(rawPercent, config.maxPercent);
         const calcLoss = Math.ceil(totalGp * clampedPercent / 100);
-        const totalLoss = Math.min(Math.max(config.minGp, calcLoss), totalGp);
+        const scaledMinGp = Math.max(1, Math.round(EconomySinkBridge.resolveServiceCostGp(config.minGp, "upkeep")));
+        const totalLoss = Math.min(Math.max(scaledMinGp, calcLoss), totalGp);
 
         const distributed = this._distributeGoldLoss(holdings, totalLoss);
 

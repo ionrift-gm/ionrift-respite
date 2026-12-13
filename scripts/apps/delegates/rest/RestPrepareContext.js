@@ -14,6 +14,7 @@ import { buildActivityDetailContext } from "../../crafting/ActivityDetailBuilder
 import { closeStationDialogIfDifferentActor } from "../../camp/StationActivityDialog.js";
 import { buildCopySpellRollContext } from "../../../services/ui/rollRequest/RollRequestView.js";
 import { getPartyActors } from "../../../services/party/partyActors.js";
+import { ItemClassifier } from "../../../services/party/ItemClassifier.js";
 import { MODULE_ID } from "../../../data/moduleId.js";
 import { dailyChoiceStatus } from "../../../services/rest/session/campProgressState.js";
 import { canGmProceedFromActivity, partyFullyReady } from "../../../services/rest/session/activityProceedGate.js";
@@ -368,11 +369,22 @@ export class RestPrepareContext {
         const _isGrittyShortCtx = (app._selectedRestType ?? "long") === "short"
             && (app._restVariant ?? "normal") === "gritty";
         const _isLongOrGrittyShort = (app._selectedRestType ?? "long") === "long" || _isGrittyShortCtx;
-        const showSustenanceStep = !!trackFoodSetting
+        const _focusedActorId = app._selectedCharacterId
+            ?? (app._isGM ? partyActors[0]?.id : (app._myCharacterIds?.values().next().value ?? partyActors[0]?.id));
+        const _focusedActor = _focusedActorId
+            ? (game.actors?.get?.(_focusedActorId) ?? partyActors.find(a => a?.id === _focusedActorId) ?? null)
+            : null;
+        const _partyNeedsSustenance = partyActors.length === 0
+            || partyActors.some(a => ItemClassifier.participatesInSustenance(a));
+        const _focusedActorNeedsSustenance = _focusedActor
+            ? ItemClassifier.participatesInSustenance(_focusedActor)
+            : _partyNeedsSustenance;
+        const _baseSustenanceActive = !!trackFoodSetting
             && !setupSafeHaven
             && _isLongOrGrittyShort
             && ((_mealStepRules.waterPerDay > 0) || (_mealStepRules.foodPerDay > 0));
-        const showMealStep = showSustenanceStep && app._isTotM;
+        const showSustenanceStep = _baseSustenanceActive && _focusedActorNeedsSustenance;
+        const showMealStep = _baseSustenanceActive && _partyNeedsSustenance && app._isTotM;
 
         // Header pips are the rest itself. Gather, Activities, Sustenance, and
         // Examine are tabs inside Camp, not their own stages. Night drops out

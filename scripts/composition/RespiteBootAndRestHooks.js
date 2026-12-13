@@ -455,6 +455,7 @@ export async function registerReadyTokenAndResumeFlow(ctx) {
 
     // When combat ends and a rest is awaiting combat resolution, resume the rest flow
     Hooks.on("deleteCombat", (_combat, _options, _userId) => {
+        if (_options?.ionriftStashedExit || _combat?.flags?.ionrift?.stashedExit) return;
         if (getActiveRestSetupApp()?._awaitingCombat) {
             getActiveRestSetupApp()._awaitingCombat = false;
             getActiveRestSetupApp()._combatAcknowledged = true;

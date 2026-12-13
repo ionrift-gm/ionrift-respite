@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../../data/moduleId.js";
+import { ItemClassifier } from "../../services/party/ItemClassifier.js";
 import { CampLogisticsDelegate, fireEncounterDcNudge } from "../delegates/camp/CampLogisticsDelegate.js";
 import { ImageResolver } from "../../utils/ImageResolver.js";
 import { RestPresentationHelper } from "../../utils/RestPresentationHelper.js";
@@ -125,7 +126,8 @@ export function buildDowntimePartyAndNightContext(app, {
             unreadyTooltip: tooltip
         };
 
-        const totalRationsNeeded = app._campLogistics._foodDaysNeeded * party.length;
+        const sustenancePartyCount = party.filter(a => a && ItemClassifier.participatesInSustenance(a)).length;
+        const totalRationsNeeded = app._campLogistics._foodDaysNeeded * sustenancePartyCount;
 
         const totalNights = Math.max(1, app._totalNights || (app._isGrittyLongRest ? 7 : 1));
         const isSingleNight = totalNights === 1;
@@ -714,8 +716,10 @@ export function buildDowntimePartyAndNightContext(app, {
                 if (logisticsFlags.hideLogisticsButton && app._campLogistics._drawerOpen) {
                     app._campLogistics._drawerOpen = false;
                 }
+                const focusedChar = characters.find(c => c.id === app._selectedCharacterId) ?? characters[0] ?? null;
+                const focusedNeedsSustenance = focusedChar ? (focusedChar.sustenanceRequired !== false) : true;
                 const showGatherStep = (haven === "wilderness") && canGatherInTerrain(app._terrainTag);
-                const showSustenanceStep = (haven === "wilderness") && trackFood;
+                const showSustenanceStep = (haven === "wilderness") && trackFood && focusedNeedsSustenance;
                 let selectedWorkflowStep = app._selectedWorkflowStep;
                 if (selectedWorkflowStep === "gather" && !showGatherStep) {
                     selectedWorkflowStep = "activities";
