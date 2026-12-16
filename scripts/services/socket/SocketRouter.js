@@ -430,8 +430,8 @@ export function dispatch(data, ctx) {
                 }
                 const qmActive = game.modules?.get("ionrift-quartermaster")?.active;
         Logger.log(`[Respite] WB-IDENTIFY GM: qmActive=${qmActive} item.name=${item.name} identified=${item.system?.identified}`);
-                const latentFlag = item.getFlag?.("ionrift-quartermaster", "latentMagic");
-                const cursedFlag = item.getFlag?.("ionrift-quartermaster", "cursedMeta");
+                const latentFlag = item.flags?.["ionrift-quartermaster"]?.latentMagic;
+                const cursedFlag = item.flags?.["ionrift-quartermaster"]?.cursedMeta;
         Logger.log(`[Respite] WB-IDENTIFY GM: latentMagic=${!!latentFlag} cursedMeta=${!!cursedFlag}`);
                 let success = false;
                 let resultItems = null;

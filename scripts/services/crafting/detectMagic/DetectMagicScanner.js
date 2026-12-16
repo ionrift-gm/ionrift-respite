@@ -66,8 +66,7 @@ export class DetectMagicScanner {
                 const isUnid = isPf2eItemUnidentified(item);
                 const unidName = item.system?.identification?.unidentified?.name ?? item.system?.unidentified?.name;
                 const quartermasterLatent = summarise?.(item);
-                const qmLatentRaw = item.getFlag?.("ionrift-quartermaster", "latentMagic")
-                    ?? item.flags?.["ionrift-quartermaster"]?.latentMagic;
+                const qmLatentRaw = item.flags?.["ionrift-quartermaster"]?.latentMagic;
                 const trueName = quartermasterLatent?.originalName ?? quartermasterLatent?.trueName ?? item.name;
                 const displayName = isUnid ? (unidName || item.name) : item.name;
                 const rawTraits = item.system?.traits?.value ?? item.traits ?? [];

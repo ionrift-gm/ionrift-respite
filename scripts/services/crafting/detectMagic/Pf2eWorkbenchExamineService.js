@@ -126,13 +126,10 @@ export function hasMagicalLatentFlags(qmLatent) {
 
 export function classifyPf2eItemKind(item) {
     const traits = getTraitSet(item);
-    const qmLatent = item?.getFlag?.("ionrift-quartermaster", "latentMagic")
-        ?? item?.flags?.["ionrift-quartermaster"]?.latentMagic;
-    const qmCursed = item?.getFlag?.("ionrift-quartermaster", "cursedMeta")
-        ?? item?.flags?.["ionrift-quartermaster"]?.cursedMeta;
+    const qmLatent = item?.flags?.["ionrift-quartermaster"]?.latentMagic;
+    const qmCursed = item?.flags?.["ionrift-quartermaster"]?.cursedMeta;
     const qmInfected = Number(
-        item?.getFlag?.("ionrift-quartermaster", "infectedCount")
-        ?? item?.flags?.["ionrift-quartermaster"]?.infectedCount
+        item?.flags?.["ionrift-quartermaster"]?.infectedCount
         ?? 0
     ) > 0;
 
@@ -192,13 +189,10 @@ export function isPf2eItemUnidentified(item) {
     if (item.system?.identified === false) return true;
     const qmSummary = globalThis.game?.ionrift?.workshop?.getLatentSummary?.(item);
     if (qmSummary && !qmSummary.identified) return true;
-    const qmLatent = item.getFlag?.("ionrift-quartermaster", "latentMagic")
-        ?? item.flags?.["ionrift-quartermaster"]?.latentMagic;
-    const qmCursed = item.getFlag?.("ionrift-quartermaster", "cursedMeta")
-        ?? item.flags?.["ionrift-quartermaster"]?.cursedMeta;
+    const qmLatent = item.flags?.["ionrift-quartermaster"]?.latentMagic;
+    const qmCursed = item.flags?.["ionrift-quartermaster"]?.cursedMeta;
     const qmInfected = Number(
-        item.getFlag?.("ionrift-quartermaster", "infectedCount")
-        ?? item.flags?.["ionrift-quartermaster"]?.infectedCount
+        item.flags?.["ionrift-quartermaster"]?.infectedCount
         ?? 0
     ) > 0;
     return Boolean(qmLatent || qmCursed || qmInfected);
@@ -211,10 +205,7 @@ export function computePf2eIdentificationDcs(item, options = {}) {
     const baseDc = (LEVEL_DC_TABLE[clamped] ?? 14) - (pwol ? Math.max(clamped, 0) : 0);
 
     const traits = getTraitSet(item);
-    const qmCursed = Boolean(
-        item?.getFlag?.("ionrift-quartermaster", "cursedMeta")
-        ?? item?.flags?.["ionrift-quartermaster"]?.cursedMeta
-    );
+    const qmCursed = Boolean(item?.flags?.["ionrift-quartermaster"]?.cursedMeta);
     const isCursed = traits.has("cursed") || qmCursed;
 
     const rawRarity = String(item?.rarity ?? item?.system?.traits?.rarity ?? "common").toLowerCase();
@@ -280,8 +271,7 @@ function resolveTrueName(item) {
     const qmSummary = globalThis.game?.ionrift?.workshop?.getLatentSummary?.(item);
     if (qmSummary?.trueName) return String(qmSummary.trueName);
     if (qmSummary?.originalName) return String(qmSummary.originalName);
-    const qmLatent = item?.getFlag?.("ionrift-quartermaster", "latentMagic")
-        ?? item?.flags?.["ionrift-quartermaster"]?.latentMagic;
+    const qmLatent = item?.flags?.["ionrift-quartermaster"]?.latentMagic;
     if (qmLatent?.trueName) return String(qmLatent.trueName);
     if (qmLatent?.originalName) return String(qmLatent.originalName);
     if (identifiedName && identifiedName !== item?.name) return String(identifiedName);
@@ -392,9 +382,7 @@ export const Pf2eWorkbenchExamineService = {
         if (!itemId) return { locked: false, remainingSeconds: 0, remainingLabel: null };
 
         const key = makeLockoutKey(itemActorId, itemId);
-        const twLockouts = actor.getFlag?.(TRIPWIRE_MODULE_ID, IDENTIFY_LOCKOUT_FLAG)
-            ?? actor.flags?.[TRIPWIRE_MODULE_ID]?.[IDENTIFY_LOCKOUT_FLAG]
-            ?? {};
+        const twLockouts = actor.flags?.[TRIPWIRE_MODULE_ID]?.[IDENTIFY_LOCKOUT_FLAG] ?? {};
         const rsLockouts = actor.getFlag?.(MODULE_ID, IDENTIFY_LOCKOUT_FLAG)
             ?? actor.flags?.[MODULE_ID]?.[IDENTIFY_LOCKOUT_FLAG]
             ?? {};
@@ -438,9 +426,7 @@ export const Pf2eWorkbenchExamineService = {
         currentRs[key] = record;
 
         const currentTw = {
-            ...(actor.getFlag?.(TRIPWIRE_MODULE_ID, IDENTIFY_LOCKOUT_FLAG)
-                ?? actor.flags?.[TRIPWIRE_MODULE_ID]?.[IDENTIFY_LOCKOUT_FLAG]
-                ?? {})
+            ...(actor.flags?.[TRIPWIRE_MODULE_ID]?.[IDENTIFY_LOCKOUT_FLAG] ?? {})
         };
         currentTw[key] = record;
 

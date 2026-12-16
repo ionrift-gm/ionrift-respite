@@ -42,7 +42,7 @@ function itemIsWorkbenchUnidentified(actor, item) {
     if (Pf2eWorkbenchExamineService.isPf2e()) {
         return isPf2eItemUnidentified(item);
     }
-    const infectedCount = Number(item.getFlag?.("ionrift-quartermaster", "infectedCount") ?? 0) || 0;
+    const infectedCount = Number(item.flags?.["ionrift-quartermaster"]?.infectedCount ?? 0) || 0;
     if (infectedCount > 0) return true;
     const raw = item.toObject?.()?.system ?? {};
     const identifiedLive = item.system?.identified;
@@ -659,10 +659,11 @@ export class WorkbenchDelegate {
                 }
             }
         } else {
+            const qmFlags = item.flags?.["ionrift-quartermaster"];
             const hasQmPayload = !!(
-                item.getFlag?.("ionrift-quartermaster", "latentMagic")
-                || item.getFlag?.("ionrift-quartermaster", "cursedMeta")
-                || (Number(item.getFlag?.("ionrift-quartermaster", "infectedCount") ?? 0) || 0) > 0
+                qmFlags?.latentMagic
+                || qmFlags?.cursedMeta
+                || (Number(qmFlags?.infectedCount ?? 0) || 0) > 0
             );
             const qmActive = game.modules?.get("ionrift-quartermaster")?.active;
             if (hasQmPayload || qmActive) {
