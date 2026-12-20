@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [4.5.4] - 2026-12-20
 
 ### Added
 - Added a remaining-time cooldown display beside Reset Rest State and in the already-rested-today warning.
@@ -12,6 +12,7 @@
 
 ### Fixed
 - Short rests now show and spend Hit Dice across every class pool for multiclass characters.
+- Examining items and running Detect Magic at the camp Workbench on Foundry V14 no longer error when optional companion modules are not active.
 
 ## [4.5.3] - 2026-12-13
 
