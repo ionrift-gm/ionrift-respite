@@ -431,7 +431,8 @@ export class ShortRestApp extends BaseShortRestApp {
 
         if (!this._isGM && !actor.isOwner) return;
 
-        const spendResult = await HitDiceService.spendHitDie(actor);
+        const denomination = target?.dataset?.denomination || null;
+        const spendResult = await HitDiceService.spendHitDie(actor, { denomination });
         if (!spendResult) return;
 
         const { rollTotal, adjustedTotal, die, conMod, annotations } = spendResult;

@@ -62,9 +62,15 @@
             <div class="gm-card-hd-section">
                 <div class="gm-card-hd-info">
                     <span class="hd-well-label"><i class="fas fa-dice-d20"></i> {{localize "ionrift-respite.restGmPartyDeck.hitDice"}}</span>
+                    {{#if hasMultipleHdPools}}
+                    <span class="hd-well-avail {{#if noHdLeft}}zero-hd{{/if}}">
+                        <strong>{{hdRemaining}}</strong> / {{hdMax}} ({{hdPoolSummary}})
+                    </span>
+                    {{else}}
                     <span class="hd-well-avail {{#if noHdLeft}}zero-hd{{/if}}">
                         <strong>{{hdRemaining}}</strong> / {{hdMax}} (d{{hdDie}})
                     </span>
+                    {{/if}}
                 </div>
                 <div class="gm-card-hd-actions">
                     {{#if isFullHp}}
@@ -75,6 +81,12 @@
                     <button type="button" class="btn-spend-purple mini disabled" disabled data-tooltip="{{localize "ionrift-respite.restGmPartyDeck.noHdRemainingTooltip"}}">
                         {{localize "ionrift-respite.restGmPartyDeck.noHd"}}
                     </button>
+                    {{else if hasMultipleHdPools}}
+                    {{#each hdPools}}
+                    <button type="button" class="btn-spend-purple mini{{#if (eq remaining 0)}} disabled{{/if}}" data-action="spendHitDie" data-actor-id="{{../id}}" data-denomination="{{denomination}}"{{#if (eq remaining 0)}} disabled data-tooltip="{{localize "ionrift-respite.restGmPartyDeck.noHdRemainingTooltip"}}"{{else}} data-tooltip="{{localize "ionrift-respite.restGmPartyDeck.spendHdPoolTooltip" die=denomination name=../name}}"{{/if}}>
+                        <i class="fas fa-dice-d20"></i> {{localize "ionrift-respite.restGmPartyDeck.spendHdPool" die=denomination remaining=(concat remaining "")}}
+                    </button>
+                    {{/each}}
                     {{else}}
                     <button type="button" class="btn-spend-purple mini" data-action="spendHitDie" data-actor-id="{{id}}" data-tooltip="{{localize "ionrift-respite.restGmPartyDeck.spendHdTooltip" die=(concat hdDie "") name=name}}">
                         <i class="fas fa-dice-d20"></i> {{localize "ionrift-respite.restGmPartyDeck.spendHdAction" die=(concat hdDie "")}}

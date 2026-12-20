@@ -70,7 +70,8 @@ export function buildCampConditionsBar({
 
     let campComfort = campScanData?.campComfortPreFire ?? campScanData?.campComfort ?? terrain?.comfort ?? "rough";
     const party = getPartyActors();
-    const partyHasScannedTent = campScanData?.personalCards?.some(c => c.hasTent)
+    const partyHasScannedTent = campScanData?.campHasTent
+        ?? campScanData?.personalCards?.some(c => c.ownsTent ?? c.hasTent)
         ?? party.some(a => CampGearScanner.scanActor(a).hasTent);
     const hasTent = !enforceTent || activeShelters.includes("tent") || partyHasScannedTent;
     const hasHut = activeShelters.some(s => ["tiny_hut", "magnificent_mansion"].includes(s));
@@ -134,7 +135,7 @@ export function buildCampConditionsBar({
             const shelteredList = campScanData.personalCards.filter(c => c.personalComfort === "sheltered" || c.personalComfort === "safe");
             const roughList = campScanData.personalCards.filter(c => c.personalComfort === "rough" || c.personalComfort === "hostile");
             const messKitCount = campScanData.personalCards.filter(c => c.hasMessKit).length;
-            const tentCount = campScanData.personalCards.filter(c => c.hasTent).length;
+            const tentCount = campScanData.personalCards.filter(c => c.ownsTent ?? c.hasTent).length;
 
             const lines = [headerLine];
             if (envLine) lines.push(envLine);

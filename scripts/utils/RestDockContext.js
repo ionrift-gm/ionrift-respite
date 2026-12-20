@@ -136,16 +136,24 @@ export class RestDockContext {
         }
 
         const kit = KIT_ITEMS.map(item => {
-            const present = Boolean(personalScan?.[`has${cap(item.key)}`]);
-            const waived  = Boolean(personalScan?.[`${item.key}Waived`]);
+            const isBedrollExempt = item.key === "bedroll" && Boolean(personalScan?.bedrollExempt);
+            const present = Boolean(personalScan?.[`has${cap(item.key)}`]) || isBedrollExempt;
+            const waived = Boolean(personalScan?.[`${item.key}Waived`]);
             const tooltip = personalScan?.[`${item.key}Tooltip`] ?? "";
+            const label = isBedrollExempt
+                ? game.i18n.localize("ionrift-respite.restDock.kit.bedroll.labelExempt")
+                : (present ? item.label : item.labelMissing);
+            const shortLabel = isBedrollExempt
+                ? game.i18n.localize("ionrift-respite.restDock.kit.bedroll.shortLabelExempt")
+                : item.shortLabel;
             return {
                 key: item.key,
-                icon: item.icon,
-                label: present ? item.label : item.labelMissing,
-                shortLabel: item.shortLabel,
+                icon: isBedrollExempt ? "fas fa-moon" : item.icon,
+                label,
+                shortLabel,
                 present,
-                waived,
+                waived: waived || isBedrollExempt,
+                exempt: isBedrollExempt,
                 tooltip
             };
         });
@@ -240,14 +248,23 @@ export class RestDockContext {
         ];
         const hasBedroll = Boolean(personalScan?.hasBedroll);
         const bedrollWaived = Boolean(personalScan?.bedrollWaived);
-        if (hasBedroll) {
+        const bedrollExempt = Boolean(personalScan?.bedrollExempt);
+        if (bedrollExempt) {
+            comfortTipLines.push(game.i18n.format("ionrift-respite.restDock.comfort.bedrollExempt", {
+                reason: personalScan?.bedrollExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason")
+            }));
+        } else if (hasBedroll) {
             comfortTipLines.push(bedrollWaived ? game.i18n.localize("ionrift-respite.restDock.comfort.bedrollWaived") : game.i18n.localize("ionrift-respite.restDock.comfort.bedroll"));
         } else {
             comfortTipLines.push(game.i18n.localize("ionrift-respite.restDock.comfort.noBedroll"));
         }
         const hasTent = Boolean(personalScan?.hasTent);
         if (hasTent) {
-            comfortTipLines.push(game.i18n.localize("ionrift-respite.restDock.comfort.tent"));
+            comfortTipLines.push(
+                personalScan?.tentShared && personalScan?.tentCarrierNames
+                    ? game.i18n.format("ionrift-respite.restDock.comfort.tentShared", { names: personalScan.tentCarrierNames })
+                    : game.i18n.localize("ionrift-respite.restDock.comfort.tentCamp")
+            );
         }
         if (comfortTier === "sheltered" || comfortTier === "safe") {
             comfortTipLines.push(game.i18n.localize("ionrift-respite.restDock.comfort.shelteredSleep"));

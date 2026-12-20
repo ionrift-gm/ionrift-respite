@@ -62,7 +62,8 @@ export function buildMakeCampContext(app, safeRestSpot) {
                 terrainCamp?.comfortReason ?? "",
                 terrainCamp?.label ?? terrainTagCamp,
                 encMod,
-                !!app._engine?.safeRestSpot
+                !!app._engine?.safeRestSpot,
+                { activeShelters: app._engine?.activeShelters ?? [] }
             );
             const fs = campScanData.fireSelection ?? {};
             const cur = app._fireLevel ?? "unlit";
@@ -238,11 +239,31 @@ export function buildMakeCampContext(app, safeRestSpot) {
                 if (!filtered.length) return title;
                 return `<strong>${title}</strong><ul style='margin:4px 0 0 16px;padding:0;'>${filtered.map(l => `<li>${l}</li>`).join("")}</ul>`;
             };
-            campPersonalSelected.bedrollTooltip = campPersonalSelected.hasBedroll
-                ? bulletTip(campPersonalSelected.bedrollWaived ? game.i18n.localize("ionrift-respite.restPrepare.bedrollWaived") : game.i18n.localize("ionrift-respite.restPrepare.bedroll"), [game.i18n.localize("ionrift-respite.restPrepare.plusOneComfort"), game.i18n.localize("ionrift-respite.restPrepare.protectsHd"), campPersonalSelected.bedrollWaived ? game.i18n.localize("ionrift-respite.restPrepare.waivedByGm") : game.i18n.localize("ionrift-respite.restPrepare.clearsSave")])
-                : bulletTip(game.i18n.localize("ionrift-respite.restPrepare.noBedroll"), [game.i18n.localize("ionrift-respite.restPrepare.restingAtCampComfort")]);
+            campPersonalSelected.bedrollTooltip = campPersonalSelected.bedrollExempt
+                ? bulletTip(
+                    game.i18n.localize("ionrift-respite.restPrepare.bedrollNotNeeded"),
+                    [
+                        game.i18n.format("ionrift-respite.sleep.exemptReason", { reason: campPersonalSelected.bedrollExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") }),
+                        game.i18n.localize("ionrift-respite.sleep.bedrollNoBonusNote")
+                    ]
+                )
+                : campPersonalSelected.hasBedroll
+                    ? bulletTip(campPersonalSelected.bedrollWaived ? game.i18n.localize("ionrift-respite.restPrepare.bedrollWaived") : game.i18n.localize("ionrift-respite.restPrepare.bedroll"), [game.i18n.localize("ionrift-respite.restPrepare.plusOneComfort"), game.i18n.localize("ionrift-respite.restPrepare.protectsHd"), campPersonalSelected.bedrollWaived ? game.i18n.localize("ionrift-respite.restPrepare.waivedByGm") : game.i18n.localize("ionrift-respite.restPrepare.clearsSave")])
+                    : bulletTip(game.i18n.localize("ionrift-respite.restPrepare.noBedroll"), [game.i18n.localize("ionrift-respite.restPrepare.restingAtCampComfort")]);
             campPersonalSelected.tentTooltip = campPersonalSelected.hasTent
-                ? bulletTip(campPersonalSelected.tentWaived ? game.i18n.localize("ionrift-respite.restPrepare.tentWaived") : game.i18n.localize("ionrift-respite.restPrepare.tent"), [game.i18n.localize("ionrift-respite.restPrepare.shieldsWeather"), game.i18n.localize("ionrift-respite.restPrepare.lowersEncounterRisk"), ...(campPersonalSelected.tentWaived ? [game.i18n.localize("ionrift-respite.restPrepare.waivedByGm")] : [])])
+                ? bulletTip(
+                    campPersonalSelected.tentWaived
+                        ? game.i18n.localize("ionrift-respite.restPrepare.tentWaived")
+                        : game.i18n.localize("ionrift-respite.restPrepare.tentCamp"),
+                    [
+                        campPersonalSelected.tentShared && campPersonalSelected.tentCarrierNames
+                            ? game.i18n.format("ionrift-respite.restPrepare.tentSharedBy", { names: campPersonalSelected.tentCarrierNames })
+                            : game.i18n.localize("ionrift-respite.restPrepare.tentWholeCamp"),
+                        game.i18n.localize("ionrift-respite.restPrepare.shieldsWeather"),
+                        game.i18n.localize("ionrift-respite.restPrepare.lowersEncounterRisk"),
+                        ...(campPersonalSelected.tentWaived ? [game.i18n.localize("ionrift-respite.restPrepare.waivedByGm")] : [])
+                    ]
+                )
                 : bulletTip(game.i18n.localize("ionrift-respite.restPrepare.noTent"), [game.i18n.localize("ionrift-respite.restPrepare.exposedWeather")]);
             campPersonalSelected.messKitTooltip = campPersonalSelected.hasMessKit
                 ? bulletTip(campPersonalSelected.messKitWaived ? game.i18n.localize("ionrift-respite.restPrepare.messKitWaived") : game.i18n.localize("ionrift-respite.restPrepare.messKit"), [game.i18n.localize("ionrift-respite.restPrepare.advantageSaves"), ...(campPersonalSelected.messKitWaived ? [game.i18n.localize("ionrift-respite.restPrepare.waivedByGm")] : [])])

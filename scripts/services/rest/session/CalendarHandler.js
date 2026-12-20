@@ -143,6 +143,57 @@ export class CalendarHandler {
     }
 
     /**
+     * Returns the current in-game time-of-day and day length, or null if unavailable.
+     * @returns {{ hour: number, minute: number, hoursPerDay: number, minutesPerHour: number }|null}
+     */
+    static getCurrentTimeOfDay() {
+        try {
+            if (_isSimpleCalendarActive()) {
+                const dt = SimpleCalendar.api.currentDateTime();
+                const calTime = SimpleCalendar.api.getCurrentCalendar?.()?.time;
+                return {
+                    hour: Number(dt?.hour ?? 0),
+                    minute: Number(dt?.minute ?? 0),
+                    hoursPerDay: Number(calTime?.hoursInDay ?? 24) || 24,
+                    minutesPerHour: Number(calTime?.minutesInHour ?? 60) || 60
+                };
+            }
+            if (_isCalendariaActive()) {
+                const dt = CALENDARIA.api.getCurrentDateTime();
+                const cal = CALENDARIA.api.getActiveCalendar?.();
+                return {
+                    hour: Number(dt?.hour ?? 0),
+                    minute: Number(dt?.minute ?? 0),
+                    hoursPerDay: Number(cal?.days?.hoursPerDay ?? 24) || 24,
+                    minutesPerHour: Number(cal?.days?.minutesPerHour ?? 60) || 60
+                };
+            }
+            if (game.time?.components) {
+                const tc = game.time.components;
+                const days = game.time?.calendar?.days;
+                return {
+                    hour: Number(tc.hour ?? 0),
+                    minute: Number(tc.minute ?? 0),
+                    hoursPerDay: Number(days?.hoursPerDay ?? 24) || 24,
+                    minutesPerHour: Number(days?.minutesPerHour ?? 60) || 60
+                };
+            }
+            if (typeof game.time?.worldTime === "number") {
+                const daySeconds = ((game.time.worldTime % 86400) + 86400) % 86400;
+                return {
+                    hour: Math.floor(daySeconds / 3600),
+                    minute: Math.floor((daySeconds % 3600) / 60),
+                    hoursPerDay: 24,
+                    minutesPerHour: 60
+                };
+            }
+        } catch (e) {
+            console.warn(`${MODULE_ID} | CalendarHandler.getCurrentTimeOfDay failed:`, e);
+        }
+        return null;
+    }
+
+    /**
      * Checks if the party has already rested on the current in-game day.
      * @returns {boolean} true if a rest has already been recorded today.
      */
@@ -157,6 +208,45 @@ export class CalendarHandler {
             console.warn(`${MODULE_ID} | CalendarHandler.hasRestedToday failed:`, e);
             return false;
         }
+    }
+
+    /**
+     * Returns whether long resting is gated by the daily cooldown and the
+     * formatted in-game time remaining until the next calendar day.
+     *
+     * @returns {{ locked: boolean, remainingMinutes: number|null, hours?: number, minutes?: number, formatted: string }}
+     */
+    static getRestCooldownStatus() {
+        if (!this.hasRestedToday()) {
+            return { locked: false, remainingMinutes: 0, formatted: "" };
+        }
+        const tod = this.getCurrentTimeOfDay();
+        if (!tod) {
+            return { locked: true, remainingMinutes: null, formatted: "" };
+        }
+        const totalDayMinutes = tod.hoursPerDay * tod.minutesPerHour;
+        const rawElapsed = (tod.hour * tod.minutesPerHour) + tod.minute;
+        const elapsedMinutes = Math.max(0, Math.min(totalDayMinutes, rawElapsed));
+        const remainingMinutes = Math.max(1, totalDayMinutes - elapsedMinutes);
+        const hours = Math.floor(remainingMinutes / tod.minutesPerHour);
+        const minutes = remainingMinutes % tod.minutesPerHour;
+
+        let formatted;
+        if (hours > 0 && minutes > 0) {
+            formatted = typeof game.i18n?.format === "function"
+                ? game.i18n.format("ionrift-respite.calendar.cooldownHoursMinutes", { hours, minutes })
+                : `${hours}h ${minutes}m`;
+        } else if (hours > 0) {
+            formatted = typeof game.i18n?.format === "function"
+                ? game.i18n.format("ionrift-respite.calendar.cooldownHours", { hours })
+                : `${hours}h`;
+        } else {
+            formatted = typeof game.i18n?.format === "function"
+                ? game.i18n.format("ionrift-respite.calendar.cooldownMinutes", { minutes })
+                : `${minutes}m`;
+        }
+
+        return { locked: true, remainingMinutes, hours, minutes, formatted };
     }
 
     /**

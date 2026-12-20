@@ -287,7 +287,11 @@ function _canStartRest(restType = "long") {
 
     // Calendar: 1 long rest per in-game day (short rests are unlimited per RAW)
     if (restType === "long" && CalendarHandler.hasRestedToday()) {
-        ui.notifications.warn(game.i18n.localize("ionrift-respite.restStart.alreadyRestedToday"));
+        const cooldown = CalendarHandler.getRestCooldownStatus();
+        const msg = cooldown.formatted
+            ? game.i18n.format("ionrift-respite.restStart.alreadyRestedTodayWithTimer", { time: cooldown.formatted })
+            : game.i18n.localize("ionrift-respite.restStart.alreadyRestedToday");
+        ui.notifications.warn(msg);
         return false;
     }
 

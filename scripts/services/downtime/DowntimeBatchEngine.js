@@ -2,6 +2,7 @@ import { MODULE_ID } from "../../data/moduleId.js";
 import { isHealersKitItem } from "../../data/RestConstants.js";
 import { Logger } from "../../utils/Logger.js";
 import { ItemClassifier } from "../party/ItemClassifier.js";
+import { getSleepExemption } from "../party/SleepTraitDetector.js";
 import { consumeItem } from "../meal/inventory/MealItemConsumer.js";
 import { getItemAvailableUnits } from "../meal/inventory/MealInventoryHelpers.js";
 import { dispatchWellFedMealServing, stampWellFedDuration } from "../meal/buffs/WellFedService.js";
@@ -744,9 +745,9 @@ export class DowntimeBatchEngine {
                 let effectiveComfort = haven === "civilized" ? "safe" : (campComfort ?? "rough");
 
                 if (effectiveComfort !== "safe" && isComfortEnabled()) {
-                    // Bedroll: +1 tier boost
+                    // Bedroll: +1 tier boost (sleepless characters skip the bedroll requirement)
                     const items = actor.items?.map(i => i.name?.toLowerCase() ?? "") ?? [];
-                    const hasBedroll = !enforceBedroll || items.some(n => n.includes("bedroll"));
+                    const hasBedroll = !enforceBedroll || getSleepExemption(actor).exempt || items.some(n => n.includes("bedroll"));
                     if (hasBedroll) {
                         effectiveComfort = boostComfort(effectiveComfort, 1);
                     }

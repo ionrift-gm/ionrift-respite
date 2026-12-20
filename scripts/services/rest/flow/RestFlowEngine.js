@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../../../data/moduleId.js";
 import { Logger } from "../../../utils/Logger.js";
 import { getPartyActors } from "../../party/partyActors.js";
+import { getSleepExemption } from "../../party/SleepTraitDetector.js";
 import { boostComfort, getHdPenalty, getExhaustionDC, HP_FRACTION, isComfortEnabled } from "../../camp/gear/ComfortCalculator.js";
 import {
     isBedrollItem,
@@ -300,6 +301,8 @@ export class RestFlowEngine {
             const restedFully = activitySchema?.id === "act_rest_fully";
             const actorItems = actor.items ? Array.from(actor.items) : [];
             const hasBedroll = actorItems.some(i => isBedrollItem(i));
+            const doesNotSleep = getSleepExemption(actor).exempt;
+            const bedrollBonusActive = !doesNotSleep && hasBedroll;
 
             let overallHpMultiplier = 1.0;
             for (const outcome of eventOutcomes) {
@@ -330,7 +333,7 @@ export class RestFlowEngine {
                     conMod,
                     comfortTier: "safe",
                     restedFully,
-                    hasBedroll,
+                    hasBedroll: bedrollBonusActive,
                     comfortEnabled: isComfortEnabled(),
                     sheetMultiplier: sheetMult,
                     sheetAddend
@@ -379,7 +382,7 @@ export class RestFlowEngine {
             const bonusHdFromActivity = activitySchema?.outcomes?.success?.effects
                 ?.filter(e => e.type === "bonus_hd")
                 ?.reduce((sum, e) => sum + (e.value ?? 0), 0) ?? 0;
-            const gearBonusHd = hasBedroll ? 1 : 0;
+            const gearBonusHd = bedrollBonusActive ? 1 : 0;
             const exhaustionDC = null;
             const exhaustionAdvantage = false;
 
@@ -406,6 +409,8 @@ export class RestFlowEngine {
         // Personal gear detection
         const actorItems = actor.items ? Array.from(actor.items) : [];
         const hasBedroll = actorItems.some(i => isBedrollItem(i));
+        const doesNotSleep = getSleepExemption(actor).exempt;
+        const bedrollBonusActive = !doesNotSleep && hasBedroll;
         const hasMessKit = actorItems.some(i => isMessKitOnlyItem(i));
         const hasCooksUtensils = actorItems.some(i => isCooksUtensilsItem(i));
         const hasDiningGear = hasMessKit || hasCooksUtensils || actorItems.some(i => isMessKitItem(i));
@@ -429,9 +434,13 @@ export class RestFlowEngine {
                 effectiveComfort = boostComfort(effectiveComfort, 1);
             }
 
-            // PF2e has no Hit Dice, so Bedroll boosts personal comfort tier directly
-            // (matching CampGearScanner and previewExhaustion) plus +level HP.
-            if (pf2e && hasBedroll) {
+            // Sleepless characters skip the bedroll requirement: receive the +1 personal comfort step
+            // without requiring a bedroll (carrying a bedroll grants zero additional bonus).
+            if (doesNotSleep) {
+                effectiveComfort = boostComfort(effectiveComfort, 1);
+            } else if (pf2e && hasBedroll) {
+                // PF2e has no Hit Dice, so Bedroll boosts personal comfort tier directly
+                // (matching CampGearScanner and previewExhaustion) plus +level HP.
                 effectiveComfort = boostComfort(effectiveComfort, 1);
             }
         }
@@ -492,7 +501,7 @@ export class RestFlowEngine {
                 conMod,
                 comfortTier: effectiveComfort,
                 restedFully,
-                hasBedroll: comfortEnabled && hasBedroll,
+                hasBedroll: comfortEnabled && bedrollBonusActive,
                 comfortEnabled,
                 sheetMultiplier: sheetMult,
                 sheetAddend
@@ -562,7 +571,8 @@ export class RestFlowEngine {
             ?.reduce((sum, e) => sum + (e.value ?? 0), 0) ?? 0;
 
         // Gear bonuses: bedroll and mess kit effects are part of comfort rules
-        const gearBonusHd = (comfortEnabled && hasBedroll) ? 1 : 0;
+        // Sleepless characters gain zero extra Hit Dice from carrying a bedroll.
+        const gearBonusHd = (comfortEnabled && bedrollBonusActive) ? 1 : 0;
         // Mess Kit / Cook's Utensils: advantage on exhaustion save
         const exhaustionAdvantage = !!(comfortEnabled && hasDiningGear && exhaustionDC);
 
@@ -624,7 +634,8 @@ export class RestFlowEngine {
         }
         const actorItems = actor?.items ? Array.from(actor.items) : [];
         const hasBedroll = actorItems.some(item => isBedrollItem(item));
-        if (comfortEnabled && hasBedroll) {
+        const doesNotSleep = getSleepExemption(actor).exempt;
+        if (comfortEnabled && (doesNotSleep || hasBedroll)) {
             effectiveComfort = boostComfort(effectiveComfort, 1);
         }
         const hasDiningGear = actorItems.some(item => isMessKitItem(item));

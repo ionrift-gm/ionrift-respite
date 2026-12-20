@@ -134,7 +134,8 @@ export const RestSessionBeddingMethods = {
             terrainCamp?.comfortReason ?? "",
             terrainCamp?.label ?? terrainTagCamp,
             encMod,
-            !!app._engine?.safeRestSpot
+            !!app._engine?.safeRestSpot,
+            { activeShelters: app._engine?.activeShelters ?? [] }
         ) ?? null;
     
     },

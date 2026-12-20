@@ -1,4 +1,5 @@
 import { ItemClassifier } from "../../services/party/ItemClassifier.js";
+import { getSleepExemption } from "../../services/party/SleepTraitDetector.js";
 import { MODULE_ID } from "../../data/moduleId.js";
 
 /**
@@ -16,6 +17,7 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
     #focusActorId = null;
     #expanded = new Set();
     #working = new Map();
+    #workingSleep = new Map();
     #scrollTop = 0;
 
     static DEFAULT_OPTIONS = {
@@ -25,7 +27,7 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
             icon: "fas fa-utensils",
             resizable: true
         },
-        position: { width: 520, height: 560 },
+        position: { width: 560, height: 560 },
         classes: ["ionrift-window"]
     };
 
@@ -93,6 +95,18 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
             const isFood = !isEssence && !isNone;
             const eatsFuel = diet.canEat.includes("fuel");
 
+            const baseSleep = getSleepExemption(actor);
+            const pendingSleep = this.#workingSleep.has(actor.id)
+                ? this.#workingSleep.get(actor.id)
+                : null;
+            const sleepExempt = pendingSleep !== null ? pendingSleep : baseSleep.exempt;
+            const sleepReason = baseSleep.reason ?? (sleepExempt ? game.i18n.localize("ionrift-respite.dietConfig.sleepGmOverride") : null);
+            const sleepTooltip = sleepExempt
+                ? (pendingSleep !== null && pendingSleep !== baseSleep.isAutoDetected
+                    ? game.i18n.localize("ionrift-respite.dietConfig.sleepOverrideExemptTooltip")
+                    : game.i18n.format("ionrift-respite.dietConfig.sleepAutoExemptTooltip", { reason: sleepReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") }))
+                : game.i18n.localize("ionrift-respite.dietConfig.sleepRequiredTooltip");
+
             return {
                 id: actor.id,
                 name: actor.name,
@@ -103,7 +117,10 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
                 isNone,
                 isEssence,
                 isFood,
-                eatsFuel
+                eatsFuel,
+                sleepExempt,
+                sleepTooltip,
+                sleepAutoDetected: baseSleep.isAutoDetected
             };
         });
 
@@ -185,6 +202,11 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
 
             const expandIcon = row.expanded ? "fa-chevron-up" : "fa-chevron-down";
 
+            const sleepBtnLabel = row.sleepExempt
+                ? game.i18n.localize("ionrift-respite.dietConfig.sleepNoSleep")
+                : game.i18n.localize("ionrift-respite.dietConfig.sleepSleeps");
+            const sleepBtnIcon = row.sleepExempt ? "fa-moon" : "fa-bed";
+
             html += `
             <div class="diet-actor-card ${row.expanded ? "expanded" : ""}" data-actor-id="${row.id}">
                 <div class="diet-actor-header">
@@ -193,6 +215,9 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
                         <span class="diet-actor-name">${row.name}</span>
                         <span class="diet-actor-label">${row.diet.label}${row.isEssence ? ' <i class="fas fa-bolt diet-essence-icon"></i>' : ""}${row.isNone ? ` <i class="fas fa-ban diet-none-icon" title="${game.i18n.localize("ionrift-respite.dietConfig.noSustenanceRequired")}"></i>` : ""}</span>
                     </div>
+                    <button type="button" class="diet-sleep-btn ${row.sleepExempt ? "is-sleepless" : ""}" data-actor-id="${row.id}" data-tooltip="${row.sleepTooltip}">
+                        <i class="fas ${sleepBtnIcon}"></i> ${sleepBtnLabel}
+                    </button>
                     <select class="diet-preset-select" data-actor-id="${row.id}">
                         ${presetOptions}
                     </select>
@@ -373,6 +398,20 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
             });
         });
 
+        el.querySelectorAll(".diet-sleep-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const actorId = btn.dataset.actorId;
+                const actor = game.actors.get(actorId);
+                if (!actor) return;
+                const base = getSleepExemption(actor);
+                const current = this.#workingSleep.has(actorId)
+                    ? this.#workingSleep.get(actorId)
+                    : base.exempt;
+                this.#workingSleep.set(actorId, !current);
+                this.render({ force: true });
+            });
+        });
+
         el.querySelectorAll(".diet-expand-btn").forEach(btn => {
             btn.addEventListener("click", () => {
                 const actorId = btn.dataset.actorId;
@@ -522,12 +561,29 @@ export class DietConfigApp extends foundry.applications.api.ApplicationV2 {
             }
         }
 
+        const touchedActors = new Set([...this.#working.keys(), ...this.#workingSleep.keys()]);
         let saved = 0;
-        for (const [actorId, diet] of this.#working) {
+        for (const actorId of touchedActors) {
             const actor = game.actors.get(actorId);
             if (!actor) continue;
-            await ItemClassifier.setDiet(actor, diet);
-            saved++;
+            let didSave = false;
+            if (this.#working.has(actorId)) {
+                await ItemClassifier.setDiet(actor, this.#working.get(actorId));
+                didSave = true;
+            }
+            if (this.#workingSleep.has(actorId)) {
+                const nextExempt = Boolean(this.#workingSleep.get(actorId));
+                const baseSleep = getSleepExemption(actor);
+                if (nextExempt === baseSleep.isAutoDetected) {
+                    if (typeof actor.unsetFlag === "function") {
+                        await actor.unsetFlag(MODULE_ID, "doesNotSleep");
+                    }
+                } else if (typeof actor.setFlag === "function") {
+                    await actor.setFlag(MODULE_ID, "doesNotSleep", nextExempt);
+                }
+                didSave = true;
+            }
+            if (didSave) saved++;
         }
 
         if (saved > 0) {

@@ -220,7 +220,8 @@ export const BivouacActionMethods = {
         if (!actor) return;
         if (!this._isGM && !actor.isOwner) return;
 
-        const spendResult = await HitDiceService.spendHitDie(actor);
+        const denomination = target?.dataset?.denomination || null;
+        const spendResult = await HitDiceService.spendHitDie(actor, { denomination });
         if (!spendResult) return;
 
         // Record roll locally

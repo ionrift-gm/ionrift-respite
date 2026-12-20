@@ -3169,4 +3169,34 @@
     color: rgba(251, 146, 60, 0.6);
 }
 
+/* Rest cooldown status badge alongside Reset Rest State button in Module Settings */
+.respite-rest-cooldown-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    margin-right: 0.4rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    white-space: nowrap;
+    vertical-align: middle;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.28);
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.respite-rest-cooldown-badge.is-locked {
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(217, 119, 6, 0.2);
+    color: #fde68a;
+}
+
+.respite-rest-cooldown-badge.is-ready {
+    border-color: rgba(52, 211, 153, 0.38);
+    background: rgba(16, 185, 129, 0.14);
+    color: #a7f3d0;
+}
+
+
 

@@ -227,6 +227,43 @@
     color: rgba(255, 255, 255, 0.35);
 }
 
+/* Sleep requirement pill toggle */
+.diet-sleep-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-width: 86px;
+    flex-shrink: 0;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.28);
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.diet-sleep-btn:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.diet-sleep-btn.is-sleepless {
+    border-color: rgba(167, 139, 250, 0.5);
+    background: rgba(124, 58, 237, 0.22);
+    color: #e9d5ff;
+}
+
+.diet-sleep-btn.is-sleepless:hover {
+    border-color: rgba(196, 181, 253, 0.7);
+    background: rgba(124, 58, 237, 0.32);
+    color: #f5f3ff;
+}
+
 /* Preset dropdown */
 .diet-preset-select {
     width: 140px;

@@ -446,13 +446,28 @@ export class BivouacApp extends BaseShortRestApp {
 
             const isHighHd = hdData.max > 10;
             const hdPips = [];
-            const pipCount = Math.min(hdData.max, 20);
-            for (let i = 1; i <= pipCount; i++) {
-                hdPips.push({
-                    index: i,
-                    filled: i <= hdData.remaining,
-                    spent: i > hdData.remaining
-                });
+            const pipCap = 20;
+            if (hdData.hasMultiplePools) {
+                for (const pool of hdData.pools) {
+                    for (let i = 0; i < pool.max && hdPips.length < pipCap; i++) {
+                        hdPips.push({
+                            index: hdPips.length + 1,
+                            filled: i < pool.remaining,
+                            spent: i >= pool.remaining,
+                            die: pool.die,
+                            denomination: pool.denomination
+                        });
+                    }
+                }
+            } else {
+                const pipCount = Math.min(hdData.max, pipCap);
+                for (let i = 1; i <= pipCount; i++) {
+                    hdPips.push({
+                        index: i,
+                        filled: i <= hdData.remaining,
+                        spent: i > hdData.remaining
+                    });
+                }
             }
 
             const allUsers = game.users?.contents ?? Array.from(game.users ?? []);
@@ -478,6 +493,10 @@ export class BivouacApp extends BaseShortRestApp {
                 hdRemaining: hdData.remaining,
                 hdMax: hdData.max,
                 hdDie: hdData.die,
+                hdPools: hdData.pools,
+                hasMultipleHdPools: hdData.hasMultiplePools,
+                hdPoolSummary: hdData.hdPoolSummary,
+                noHdLeft: hdData.remaining <= 0,
                 hdPips,
                 isHighHd,
                 hdSpentThisRest,

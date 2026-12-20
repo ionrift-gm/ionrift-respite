@@ -92,8 +92,20 @@ export const ShortRestContextAndSyncMethods = {
             const hasClaimedChefTreat = this._chefMealBonusByActor.has(a.id);
 
             const hdPips = [];
-            for (let i = 0; i < hdData.max; i++) {
-                hdPips.push({ filled: i < hdData.remaining });
+            if (hdData.hasMultiplePools) {
+                for (const pool of hdData.pools) {
+                    for (let i = 0; i < pool.max; i++) {
+                        hdPips.push({
+                            filled: i < pool.remaining,
+                            die: pool.die,
+                            denomination: pool.denomination
+                        });
+                    }
+                }
+            } else {
+                for (let i = 0; i < hdData.max; i++) {
+                    hdPips.push({ filled: i < hdData.remaining });
+                }
             }
 
             // Song card uses the volunteered bard (if any)
@@ -169,6 +181,9 @@ export const ShortRestContextAndSyncMethods = {
                 hdRemaining: hdData.remaining,
                 hdMax: hdData.max,
                 hdDie: hdData.die,
+                hdPools: hdData.pools,
+                hasMultipleHdPools: hdData.hasMultiplePools,
+                hdPoolSummary: hdData.hdPoolSummary,
                 hdPips,
                 rolls,
                 totalHealed,

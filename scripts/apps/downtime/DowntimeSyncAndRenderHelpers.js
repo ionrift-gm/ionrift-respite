@@ -227,7 +227,7 @@ class DowntimeSyncAndRenderMixin {
                 if (hasStarvationRisk) reasons.push("Food/water shortfall");
                 if (comfort === "hostile") reasons.push("Hostile wilderness exposure");
                 else if (comfort === "rough") reasons.push("Rough camp conditions");
-                if (!personalCard?.hasBedroll && !personalCard?.bedrollWaived) reasons.push("Missing bedroll");
+                if (!personalCard?.hasBedroll && !personalCard?.bedrollWaived && !personalCard?.bedrollExempt) reasons.push("Missing bedroll");
             }
             if (!reasons.length) reasons.push("Safe and sheltered sleep");
 

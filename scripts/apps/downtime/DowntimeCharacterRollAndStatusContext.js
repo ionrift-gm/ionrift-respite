@@ -649,7 +649,11 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
                 personalComfortLabel: personalCard.personalComfortLabel,
                 hasBedroll: personalCard.hasBedroll,
                 hasTent: personalCard.hasTent,
+                tentShared: !!personalCard.tentShared,
+                tentCarrierNames: personalCard.tentCarrierNames ?? "",
                 hasMessKit: personalCard.hasMessKit,
+                bedrollExempt: !!personalCard.bedrollExempt,
+                bedrollExemptReason: personalCard.bedrollExemptReason ?? null,
                 bedrollWaived: !!personalCard.bedrollWaived,
                 tentWaived: !!personalCard.tentWaived,
                 messKitWaived: !!personalCard.messKitWaived,
@@ -657,15 +661,37 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
                 personalMatchesCamp: personalCard.personalComfort === scanResult.campComfort,
                 headerTooltip: bulletTip(actor.name, [
                     `${personalCard.personalComfortLabel} rest`,
-                    personalCard.hasBedroll ? (personalCard.bedrollWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.bedrollWaivedPill") : game.i18n.localize("ionrift-respite.downtimeLedger.bedrollNormalPill")) : game.i18n.localize("ionrift-respite.downtimeLedger.noBedroll"),
+                    personalCard.bedrollExempt
+                        ? game.i18n.format("ionrift-respite.sleep.exemptReason", { reason: personalCard.bedrollExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") })
+                        : (personalCard.hasBedroll ? (personalCard.bedrollWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.bedrollWaivedPill") : game.i18n.localize("ionrift-respite.downtimeLedger.bedrollNormalPill")) : game.i18n.localize("ionrift-respite.downtimeLedger.noBedroll")),
                     personalCard.hasMessKit ? (personalCard.messKitWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.messKitWaivedPill") : game.i18n.localize("ionrift-respite.downtimeLedger.messKitNormalPill")) : "",
                     personalCard.recovery?.hdLabel
                 ]),
-                bedrollTooltip: personalCard.hasBedroll
-                    ? bulletTip(personalCard.bedrollWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.bedrollWaivedTitle") : game.i18n.localize("ionrift-respite.downtimeLedger.bedrollNormalTitle"), [game.i18n.localize("ionrift-respite.downtimeLedger.plusOnePersonalComfort"), game.i18n.localize("ionrift-respite.downtimeLedger.protectsHitDice"), personalCard.bedrollWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.factorWaivedByGM") : game.i18n.localize("ionrift-respite.downtimeLedger.clearsExhaustionSave")])
-                    : bulletTip(game.i18n.localize("ionrift-respite.downtimeLedger.noBedroll"), [game.i18n.localize("ionrift-respite.downtimeLedger.restingAtCampComfort")]),
+                bedrollTooltip: personalCard.bedrollExempt
+                    ? bulletTip(
+                        game.i18n.localize("ionrift-respite.downtimeLedger.bedrollNotNeededTitle"),
+                        [
+                            game.i18n.format("ionrift-respite.sleep.exemptReason", { reason: personalCard.bedrollExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") }),
+                            game.i18n.localize("ionrift-respite.sleep.bedrollNoBonusNote")
+                        ]
+                    )
+                    : personalCard.hasBedroll
+                        ? bulletTip(personalCard.bedrollWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.bedrollWaivedTitle") : game.i18n.localize("ionrift-respite.downtimeLedger.bedrollNormalTitle"), [game.i18n.localize("ionrift-respite.downtimeLedger.plusOnePersonalComfort"), game.i18n.localize("ionrift-respite.downtimeLedger.protectsHitDice"), personalCard.bedrollWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.factorWaivedByGM") : game.i18n.localize("ionrift-respite.downtimeLedger.clearsExhaustionSave")])
+                        : bulletTip(game.i18n.localize("ionrift-respite.downtimeLedger.noBedroll"), [game.i18n.localize("ionrift-respite.downtimeLedger.restingAtCampComfort")]),
                 tentTooltip: personalCard.hasTent
-                    ? bulletTip(personalCard.tentWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.tentWaivedTitle") : game.i18n.localize("ionrift-respite.downtimeLedger.tentNormalTitle"), [game.i18n.localize("ionrift-respite.downtimeLedger.shieldsWeatherPenalties"), game.i18n.localize("ionrift-respite.downtimeLedger.lowersEncounterRisk"), ...(personalCard.tentWaived ? [game.i18n.localize("ionrift-respite.downtimeLedger.factorWaivedByGM")] : [])])
+                    ? bulletTip(
+                        personalCard.tentWaived
+                            ? game.i18n.localize("ionrift-respite.downtimeLedger.tentWaivedTitle")
+                            : game.i18n.localize("ionrift-respite.downtimeLedger.tentCampTitle"),
+                        [
+                            personalCard.tentShared && personalCard.tentCarrierNames
+                                ? game.i18n.format("ionrift-respite.restPrepare.tentSharedBy", { names: personalCard.tentCarrierNames })
+                                : game.i18n.localize("ionrift-respite.restPrepare.tentWholeCamp"),
+                            game.i18n.localize("ionrift-respite.downtimeLedger.shieldsWeatherPenalties"),
+                            game.i18n.localize("ionrift-respite.downtimeLedger.lowersEncounterRisk"),
+                            ...(personalCard.tentWaived ? [game.i18n.localize("ionrift-respite.downtimeLedger.factorWaivedByGM")] : [])
+                        ]
+                    )
                     : bulletTip(game.i18n.localize("ionrift-respite.downtimeLedger.noTent"), [game.i18n.localize("ionrift-respite.downtimeLedger.exposedToWeather")]),
                 messKitTooltip: personalCard.hasMessKit
                     ? bulletTip(personalCard.messKitWaived ? game.i18n.localize("ionrift-respite.downtimeLedger.messKitWaivedTitle") : game.i18n.localize("ionrift-respite.downtimeLedger.messKitNormalTitle"), [game.i18n.localize("ionrift-respite.downtimeLedger.advantageOnExhaustionSaves"), ...(personalCard.messKitWaived ? [game.i18n.localize("ionrift-respite.downtimeLedger.factorWaivedByGM")] : [])])

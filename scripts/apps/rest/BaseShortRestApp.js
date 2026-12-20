@@ -211,10 +211,23 @@ export class BaseShortRestApp extends HandlebarsApplicationMixin(ApplicationV2) 
         const hpPercent = maxHp > 0 ? Math.min(100, Math.round((curHp / maxHp) * 100)) : 100;
         const isFullHp = curHp >= maxHp;
 
-        const hdData = HitDiceService.getActorHitDiceData(a);
+        const hdData = HitDiceService.getHitDiceInfo(a);
         const hdPips = [];
-        for (let i = 0; i < hdData.max; i++) {
-            hdPips.push({ filled: i < hdData.remaining, index: i });
+        if (hdData.hasMultiplePools) {
+            for (const pool of hdData.pools) {
+                for (let i = 0; i < pool.max; i++) {
+                    hdPips.push({
+                        filled: i < pool.remaining,
+                        die: pool.die,
+                        denomination: pool.denomination,
+                        index: hdPips.length
+                    });
+                }
+            }
+        } else {
+            for (let i = 0; i < hdData.max; i++) {
+                hdPips.push({ filled: i < hdData.remaining, index: i });
+            }
         }
 
         const srRechargeBadges = getShortRestRechargeLabels(a);
@@ -248,6 +261,9 @@ export class BaseShortRestApp extends HandlebarsApplicationMixin(ApplicationV2) 
             hdRemaining: hdData.remaining,
             hdMax: hdData.max,
             hdDie: hdData.die,
+            hdPools: hdData.pools,
+            hasMultipleHdPools: hdData.hasMultiplePools,
+            hdPoolSummary: hdData.hdPoolSummary,
             hdPips,
             noHdLeft: hdData.remaining <= 0,
             srRechargeBadges,

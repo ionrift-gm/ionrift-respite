@@ -5,6 +5,7 @@ import {
     buildActivityAssignments, applyActivityPortraitAssignments, foldOrphanedAssignmentsOntoOther
 } from "../../../data/RestConstants.js";
 import { isBedrollItem, isTentItem, isMessKitItem } from "../../../services/camp/gear/CampGearScanner.js";
+import { getSleepExemption } from "../../../services/party/SleepTraitDetector.js";
 import { isPf2eSystem } from "../../../services/camp/gear/Pf2eComfortRules.js";
 import { isSimpleStationsMode } from "../../../services/rest/flow/RestProfileSettings.js";
 import { canGatherInTerrain } from "../../../services/travel/settings/TravelSettings.js";
@@ -189,10 +190,23 @@ export function buildCharacterStatuses(app, partyActors, partyState, safeRestSpo
             }
 
             const actorItems = a.items ? Array.from(a.items) : [];
+            const sleepExemption = getSleepExemption(a);
+            const partyHasTent = partyActors.some(pa => (pa.items ? Array.from(pa.items) : []).some(i => isTentItem(i)))
+                || (app._engine?.activeShelters ?? []).includes("tent");
             const gearBadges = [
-                { id: "bedroll", icon: "fas fa-bed", name: game.i18n.localize("ionrift-respite.restPrepare.gear.bedroll"), present: actorItems.some(i => isBedrollItem(i)), tooltip: game.i18n.localize("ionrift-respite.restPrepare.gear.bedrollTooltip") },
+                {
+                    id: "bedroll",
+                    icon: sleepExemption.exempt ? "fas fa-moon" : "fas fa-bed",
+                    name: sleepExemption.exempt
+                        ? game.i18n.localize("ionrift-respite.restPrepare.gear.bedrollExempt")
+                        : game.i18n.localize("ionrift-respite.restPrepare.gear.bedroll"),
+                    present: sleepExemption.exempt || actorItems.some(i => isBedrollItem(i)),
+                    tooltip: sleepExemption.exempt
+                        ? game.i18n.format("ionrift-respite.restPrepare.gear.bedrollExemptTooltip", { reason: sleepExemption.reason || game.i18n.localize("ionrift-respite.sleep.defaultReason") })
+                        : game.i18n.localize("ionrift-respite.restPrepare.gear.bedrollTooltip")
+                },
                 { id: "messkit", icon: "fas fa-utensils", name: game.i18n.localize("ionrift-respite.restPrepare.gear.messKit"), present: actorItems.some(i => isMessKitItem(i)), tooltip: game.i18n.localize("ionrift-respite.restPrepare.gear.messKitTooltip") },
-                { id: "tent", icon: "fas fa-campground", name: game.i18n.localize("ionrift-respite.restPrepare.gear.tent"), present: actorItems.some(i => isTentItem(i)), tooltip: game.i18n.localize("ionrift-respite.restPrepare.gear.tentTooltip") }
+                { id: "tent", icon: "fas fa-campground", name: game.i18n.localize("ionrift-respite.restPrepare.gear.tent"), present: partyHasTent, tooltip: game.i18n.localize("ionrift-respite.restPrepare.gear.tentTooltip") }
             ];
 
             return {

@@ -1,4 +1,5 @@
 import { getPartyActors } from "../../party/partyActors.js";
+import { getSleepExemption } from "../../party/SleepTraitDetector.js";
 import { MODULE_ID } from "../../../data/moduleId.js";
 
 /**
@@ -630,6 +631,7 @@ export class CampGearScanner {
         const hasTent = rawItems.some(i => isTentItem(i));
         const hasMessKit = rawItems.some(i => isMessKitItem(i));
         const hasTinderbox = rawItems.some(i => isTinderboxItem(i));
+        const sleepExemption = getSleepExemption(actor);
 
         const firewoodCount = countActorFirewood(actor);
 
@@ -641,7 +643,9 @@ export class CampGearScanner {
             hasTent,
             hasMessKit,
             hasTinderbox,
-            firewoodCount
+            firewoodCount,
+            doesNotSleep: sleepExemption.exempt,
+            sleepExemptReason: sleepExemption.reason
         };
     }
 
@@ -660,10 +664,17 @@ export class CampGearScanner {
         const {
             enforceBedroll = true,
             enforceTent = true,
-            enforceMessKit = true
+            enforceMessKit = true,
+            activeShelters = []
         } = options;
         const actors = getPartyActors();
         const members = actors.map(a => this.scanActor(a));
+
+        const tentCarriers = members.filter(m => m.hasTent);
+        const partyHasTent = tentCarriers.length > 0 || Boolean(Array.isArray(activeShelters) && activeShelters.includes("tent"));
+        const tentCarrierNames = tentCarriers.map(m => m.actorName).join(", ");
+        const effectiveCampHasTent = !enforceTent || partyHasTent;
+        const campTentWaived = !enforceTent && !partyHasTent;
 
         const pf2e = isPf2eSystem();
 
@@ -673,37 +684,50 @@ export class CampGearScanner {
             const fireLevelEff = "campfire";
             const fireIsLit = true;
             const personalCards = members.map(m => {
-                const effectiveHasBedroll = !enforceBedroll || m.hasBedroll;
-                const effectiveHasTent = !enforceTent || m.hasTent;
+                const bedrollExempt = Boolean(m.doesNotSleep);
+                const bedrollWaived = !bedrollExempt && !enforceBedroll && !m.hasBedroll;
+                const effectiveHasBedroll = bedrollExempt || !enforceBedroll || m.hasBedroll;
+                const bedrollBonusActive = !bedrollExempt && effectiveHasBedroll;
                 const effectiveHasMessKit = !enforceMessKit || m.hasMessKit;
                 const actor = actors.find(a => a.id === m.actorId);
                 const totalHd = actor?.system?.attributes?.hd?.max ?? actor?.system?.details?.level?.value ?? actor?.system?.details?.level ?? 0;
                 const rawHdRecovery = Math.max(1, Math.floor(totalHd / 2));
-                const hdRecovered = Math.max(0, rawHdRecovery - rules.hdPenalty + (effectiveHasBedroll ? 1 : 0));
+                const hdRecovered = Math.max(0, rawHdRecovery - rules.hdPenalty + (bedrollBonusActive ? 1 : 0));
                 const currentHd = actor?.system?.attributes?.hd?.value ?? totalHd;
                 const isAlreadyFull = currentHd >= totalHd;
                 const breakdown = [];
-                if (effectiveHasBedroll) {
+                if (bedrollExempt) {
                     breakdown.push({
-                        label: !enforceBedroll && !m.hasBedroll ? game.i18n.localize("ionrift-respite.campGear.gear.bedrollWaived") : game.i18n.localize("ionrift-respite.campGear.gear.bedroll"),
+                        label: game.i18n.format("ionrift-respite.campGear.gear.bedrollExempt", { reason: m.sleepExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") }),
+                        icon: "fas fa-moon",
+                        delta: 0
+                    });
+                } else if (effectiveHasBedroll) {
+                    breakdown.push({
+                        label: bedrollWaived ? game.i18n.localize("ionrift-respite.campGear.gear.bedrollWaived") : game.i18n.localize("ionrift-respite.campGear.gear.bedroll"),
                         icon: "fas fa-bed",
                         delta: 1
                     });
                 }
                 return {
                     ...m,
+                    ownsTent: m.hasTent,
                     hasBedroll: effectiveHasBedroll,
-                    hasTent: effectiveHasTent,
+                    hasTent: effectiveCampHasTent,
+                    tentShared: Boolean(partyHasTent && !m.hasTent),
+                    tentCarrierNames,
                     hasMessKit: effectiveHasMessKit,
-                    bedrollWaived: !enforceBedroll && !m.hasBedroll,
-                    tentWaived: !enforceTent && !m.hasTent,
+                    bedrollExempt,
+                    bedrollExemptReason: m.sleepExemptReason,
+                    bedrollWaived,
+                    tentWaived: campTentWaived,
                     messKitWaived: !enforceMessKit && !m.hasMessKit,
                     personalComfort: campComfort,
                     personalComfortLabel: rules.label,
                     personalMatchesCamp: true,
                     gearBreakdown: breakdown,
                     recovery: pf2e
-                        ? this._buildPf2ePersonalRecovery(actor, campComfort, effectiveHasBedroll, effectiveHasMessKit, isComfortEnabled())
+                        ? this._buildPf2ePersonalRecovery(actor, campComfort, bedrollBonusActive, effectiveHasMessKit, isComfortEnabled())
                         : {
                             hpFull: true,
                             hpLabel: game.i18n.localize("ionrift-respite.campGear.recovery.regainAllHp"),
@@ -756,6 +780,8 @@ export class CampGearScanner {
                 terrainLabel,
                 fireEncounterMod: 0,
                 hasModifiers: false,
+                campHasTent: effectiveCampHasTent,
+                tentCarrierNames,
                 personalCards,
                 fireLighters,
                 firewoodHolders,
@@ -780,8 +806,9 @@ export class CampGearScanner {
             const campComfort = "safe";
             const rules = this.getRules(campComfort);
             const personalCards = members.map(m => {
-                const effectiveHasBedroll = !enforceBedroll || m.hasBedroll;
-                const effectiveHasTent = !enforceTent || m.hasTent;
+                const bedrollExempt = Boolean(m.doesNotSleep);
+                const bedrollWaived = !bedrollExempt && !enforceBedroll && !m.hasBedroll;
+                const effectiveHasBedroll = bedrollExempt || !enforceBedroll || m.hasBedroll;
                 const effectiveHasMessKit = !enforceMessKit || m.hasMessKit;
                 const actor = actors.find(a => a.id === m.actorId);
                 const totalHd = actor?.system?.attributes?.hd?.max ?? actor?.system?.details?.level?.value ?? actor?.system?.details?.level ?? 0;
@@ -790,18 +817,23 @@ export class CampGearScanner {
                 const isAlreadyFull = currentHd >= totalHd;
                 return {
                     ...m,
+                    ownsTent: m.hasTent,
                     hasBedroll: effectiveHasBedroll,
-                    hasTent: effectiveHasTent,
+                    hasTent: effectiveCampHasTent,
+                    tentShared: Boolean(partyHasTent && !m.hasTent),
+                    tentCarrierNames,
                     hasMessKit: effectiveHasMessKit,
-                    bedrollWaived: !enforceBedroll && !m.hasBedroll,
-                    tentWaived: !enforceTent && !m.hasTent,
+                    bedrollExempt,
+                    bedrollExemptReason: m.sleepExemptReason,
+                    bedrollWaived,
+                    tentWaived: campTentWaived,
                     messKitWaived: !enforceMessKit && !m.hasMessKit,
                     personalComfort: campComfort,
                     personalComfortLabel: rules.label,
                     personalMatchesCamp: true,
                     gearBreakdown: [],
                     recovery: pf2e
-                        ? this._buildPf2ePersonalRecovery(actor, campComfort, effectiveHasBedroll, effectiveHasMessKit, false)
+                        ? this._buildPf2ePersonalRecovery(actor, campComfort, false, effectiveHasMessKit, false)
                         : {
                             hpFull: true,
                             hpLabel: game.i18n.localize("ionrift-respite.campGear.recovery.regainAllHp"),
@@ -839,6 +871,8 @@ export class CampGearScanner {
                 terrainLabel,
                 fireEncounterMod: 0,
                 hasModifiers: false,
+                campHasTent: effectiveCampHasTent,
+                tentCarrierNames,
                 personalCards,
                 fireLighters: [],
                 firewoodHolders: [],
@@ -913,13 +947,22 @@ export class CampGearScanner {
             let personalComfort = campComfort;
             const breakdown = [];
 
-            const effectiveHasBedroll = !enforceBedroll || m.hasBedroll;
-            const effectiveHasTent = !enforceTent || m.hasTent;
+            const bedrollExempt = Boolean(m.doesNotSleep);
+            const bedrollWaived = !bedrollExempt && !enforceBedroll && !m.hasBedroll;
+            const effectiveHasBedroll = bedrollExempt || !enforceBedroll || m.hasBedroll;
+            const bedrollBonusActive = !bedrollExempt && effectiveHasBedroll;
             const effectiveHasMessKit = !enforceMessKit || m.hasMessKit;
 
-            if (effectiveHasBedroll) {
+            if (bedrollExempt) {
                 breakdown.push({
-                    label: !enforceBedroll && !m.hasBedroll ? game.i18n.localize("ionrift-respite.campGear.gear.bedrollWaived") : game.i18n.localize("ionrift-respite.campGear.gear.bedroll"),
+                    label: game.i18n.format("ionrift-respite.campGear.gear.bedrollExempt", { reason: m.sleepExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") }),
+                    icon: "fas fa-moon",
+                    delta: 1
+                });
+                personalComfort = boostComfort(personalComfort, 1);
+            } else if (effectiveHasBedroll) {
+                breakdown.push({
+                    label: bedrollWaived ? game.i18n.localize("ionrift-respite.campGear.gear.bedrollWaived") : game.i18n.localize("ionrift-respite.campGear.gear.bedroll"),
                     icon: "fas fa-bed",
                     delta: 1
                 });
@@ -933,24 +976,29 @@ export class CampGearScanner {
             if (pf2e) {
                 return {
                     ...m,
+                    ownsTent: m.hasTent,
                     hasBedroll: effectiveHasBedroll,
-                    hasTent: effectiveHasTent,
+                    hasTent: effectiveCampHasTent,
+                    tentShared: Boolean(partyHasTent && !m.hasTent),
+                    tentCarrierNames,
                     hasMessKit: effectiveHasMessKit,
-                    bedrollWaived: !enforceBedroll && !m.hasBedroll,
-                    tentWaived: !enforceTent && !m.hasTent,
+                    bedrollExempt,
+                    bedrollExemptReason: m.sleepExemptReason,
+                    bedrollWaived,
+                    tentWaived: campTentWaived,
                     messKitWaived: !enforceMessKit && !m.hasMessKit,
                     personalComfort,
                     personalComfortLabel: rules.label,
                     personalMatchesCamp: personalComfort === campComfort,
                     gearBreakdown: breakdown,
-                    recovery: this._buildPf2ePersonalRecovery(actor, personalComfort, effectiveHasBedroll, effectiveHasMessKit, true)
+                    recovery: this._buildPf2ePersonalRecovery(actor, personalComfort, bedrollBonusActive, effectiveHasMessKit, true)
                 };
             }
 
             // Recovery preview (approximate; final numbers come from RestFlowEngine)
             const totalHd = actor?.system?.attributes?.hd?.max ?? actor?.system?.details?.level?.value ?? actor?.system?.details?.level ?? 0;
             const rawHdRecovery = Math.max(1, Math.floor(totalHd / 2));
-            const hdRecovered = Math.max(0, rawHdRecovery - rules.hdPenalty + (effectiveHasBedroll ? 1 : 0));
+            const hdRecovered = Math.max(0, rawHdRecovery - rules.hdPenalty + (bedrollBonusActive ? 1 : 0));
 
             const currentHd = actor?.system?.attributes?.hd?.value ?? totalHd;
             const exitHd = Math.min(totalHd, currentHd + hdRecovered);
@@ -964,11 +1012,16 @@ export class CampGearScanner {
 
             return {
                 ...m,
+                ownsTent: m.hasTent,
                 hasBedroll: effectiveHasBedroll,
-                hasTent: effectiveHasTent,
+                hasTent: effectiveCampHasTent,
+                tentShared: Boolean(partyHasTent && !m.hasTent),
+                tentCarrierNames,
                 hasMessKit: effectiveHasMessKit,
-                bedrollWaived: !enforceBedroll && !m.hasBedroll,
-                tentWaived: !enforceTent && !m.hasTent,
+                bedrollExempt,
+                bedrollExemptReason: m.sleepExemptReason,
+                bedrollWaived,
+                tentWaived: campTentWaived,
                 messKitWaived: !enforceMessKit && !m.hasMessKit,
                 personalComfort,
                 personalComfortLabel: rules.label,
@@ -1050,6 +1103,8 @@ export class CampGearScanner {
             terrainLabel,
             fireEncounterMod,
             hasModifiers: campBreakdown.length > 1,
+            campHasTent: effectiveCampHasTent,
+            tentCarrierNames,
             personalCards,
             fireLighters,
             firewoodHolders,

@@ -97,7 +97,11 @@
     {{!-- Hit Dice Well: recessed panel with purple square pips and spend button --}}
     <div class="hd-well">
         <div class="hd-well-top">
+            {{#if hasMultipleHdPools}}
+            <span class="hd-well-label">{{localize "ionrift-respite.restHeroCard.hitDiceMulti" summary=hdPoolSummary}}</span>
+            {{else}}
             <span class="hd-well-label">{{localize "ionrift-respite.restHeroCard.hitDice" die=(concat hdDie "")}}</span>
+            {{/if}}
             <span class="hd-well-avail {{#if noHdLeft}}zero-hd{{/if}}">
                 <strong>{{hdRemaining}}</strong> / {{hdMax}} {{localize "ionrift-respite.restHeroCard.available"}}
             </span>
@@ -105,7 +109,7 @@
         <div class="hd-well-action-row">
             <div class="hd-pips">
                 {{#each hdPips}}
-                <span class="{{#if filled}}pip-square-purple{{else}}pip-square-spent{{/if}}"></span>
+                <span class="{{#if filled}}pip-square-purple{{else}}pip-square-spent{{/if}}"{{#if denomination}} data-tooltip="{{denomination}}"{{/if}}></span>
                 {{/each}}
             </div>
             <div class="hd-actions-right">
@@ -118,6 +122,12 @@
                 <button type="button" class="btn-spend-purple disabled" disabled data-tooltip="{{localize "ionrift-respite.restHeroCard.noHdRemainingTooltip"}}">
                     {{localize "ionrift-respite.restHeroCard.noHd"}}
                 </button>
+                {{else if hasMultipleHdPools}}
+                {{#each hdPools}}
+                <button type="button" class="btn-spend-purple{{#if (eq remaining 0)}} disabled{{/if}}" data-action="spendHitDie" data-actor-id="{{../id}}" data-denomination="{{denomination}}"{{#if (eq remaining 0)}} disabled data-tooltip="{{localize "ionrift-respite.restHeroCard.noHdRemainingTooltip"}}"{{/if}}>
+                    <i class="fas fa-dice-d20"></i> {{localize "ionrift-respite.restHeroCard.spendHdPool" die=denomination remaining=(concat remaining "")}}
+                </button>
+                {{/each}}
                 {{else}}
                 <button type="button" class="btn-spend-purple" data-action="spendHitDie" data-actor-id="{{id}}">
                     <i class="fas fa-dice-d20"></i> {{localize "ionrift-respite.restHeroCard.spendHd" die=(concat hdDie "")}}

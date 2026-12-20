@@ -1,5 +1,6 @@
 import { getFletchingTierLabel } from "../../crafting/settings/FletchingSettings.js";
 import { getTrainingTierLabel } from "../../crafting/settings/TrainingSettings.js";
+import { CalendarHandler } from "../../rest/session/CalendarHandler.js";
 import { MODULE_ID } from "../../../data/moduleId.js";
 
 const COMPLEXITY_KEYS = [
@@ -158,7 +159,70 @@ function formatProfileCell(key, value) {
     return { text: value ? game.i18n.localize("ionrift-respite.settingsPanel.cellOn") : game.i18n.localize("ionrift-respite.settingsPanel.cellOff"), cssClass: value ? "on" : "off" };
 }
 
+let _cooldownHooksRegistered = false;
+
+/**
+ * Updates (or inserts) the rest cooldown timer badge next to the Reset Rest State button
+ * inside Module Settings.
+ * @param {HTMLElement|object} [root]
+ */
+export function updateRestCooldownBadge(root = document) {
+    if (!game.user?.isGM) return;
+    const el = root?.jquery ? root[0] : (root ?? document);
+    if (!el?.querySelector) return;
+
+    const btn = el.querySelector(`button[data-key="${MODULE_ID}.clearRestState"]`)
+        ?? el.querySelector(`[data-setting-id="${MODULE_ID}.clearRestState"] button`)
+        ?? el.querySelector(`[data-key="${MODULE_ID}.clearRestState"] button`);
+    if (!btn) return;
+
+    const host = btn.closest?.(".form-fields") ?? btn.parentElement;
+    if (!host) return;
+
+    let badge = host.querySelector(".respite-rest-cooldown-badge");
+    if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "respite-rest-cooldown-badge";
+        host.insertBefore(badge, btn);
+    }
+
+    const status = CalendarHandler.getRestCooldownStatus();
+    badge.classList.toggle("is-locked", status.locked);
+    badge.classList.toggle("is-ready", !status.locked);
+
+    if (status.locked && status.formatted) {
+        badge.innerHTML = `<i class="fas fa-hourglass-half" aria-hidden="true"></i> ${game.i18n.format("ionrift-respite.menus.clearRestState.cooldownTimer", { time: status.formatted })}`;
+        badge.dataset.tooltip = game.i18n.format("ionrift-respite.menus.clearRestState.cooldownTimerTooltip", { time: status.formatted });
+    } else if (status.locked) {
+        badge.innerHTML = `<i class="fas fa-hourglass-half" aria-hidden="true"></i> ${game.i18n.localize("ionrift-respite.menus.clearRestState.cooldownRestedToday")}`;
+        badge.dataset.tooltip = game.i18n.localize("ionrift-respite.menus.clearRestState.cooldownRestedTodayTooltip");
+    } else {
+        badge.innerHTML = `<i class="fas fa-check-circle" aria-hidden="true"></i> ${game.i18n.localize("ionrift-respite.menus.clearRestState.cooldownReady")}`;
+        badge.dataset.tooltip = game.i18n.localize("ionrift-respite.menus.clearRestState.cooldownReadyTooltip");
+    }
+}
+
+export function registerRestCooldownBadgeHooks() {
+    if (_cooldownHooksRegistered || typeof Hooks?.on !== "function") return;
+    _cooldownHooksRegistered = true;
+
+    Hooks.on("renderSettingsConfig", (_app, html) => {
+        updateRestCooldownBadge(html);
+        // ModuleConfigProfiles may pin/move rows asynchronously on the next tick.
+        queueMicrotask(() => updateRestCooldownBadge(document));
+    });
+
+    const refresh = () => {
+        const panel = document.querySelector("#client-settings, #settings-config");
+        if (panel) updateRestCooldownBadge(panel);
+    };
+    Hooks.on("updateWorldTime", refresh);
+    Hooks.on("simple-calendar-date-time-change", refresh);
+    Hooks.on("calendaria.dateTimeChange", refresh);
+}
+
 export function registerRespiteSettingsPanel() {
+    registerRestCooldownBadgeHooks();
     const MCP = game.ionrift?.library?.ModuleConfigProfiles;
     if (!MCP) return;
 

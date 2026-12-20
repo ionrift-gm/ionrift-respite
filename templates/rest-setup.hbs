@@ -263,10 +263,10 @@
             {{!-- ── Compact gear grid (2x2 icon tiles) ─────────────────── --}}
             <div class="totm-camp-factors-heading">{{localize "ionrift-respite.restSetup.camp.yourGear"}}</div>
             <div class="totm-camp-factors-grid">
-                <div class="totm-factor-tile {{#if campPersonalSelected.hasBedroll}}present{{else}}missing{{/if}}"
-                     data-tooltip="{{#if campPersonalSelected.hasBedroll}}{{localize "ionrift-respite.restSetup.camp.bedrollPresent"}}{{else}}{{localize "ionrift-respite.restSetup.camp.bedrollMissing"}}{{/if}}">
-                    <i class="fas fa-bed totm-factor-tile-icon" aria-hidden="true"></i>
-                    <span class="totm-factor-tile-label">{{localize "ionrift-respite.restSetup.camp.bedroll"}}</span>
+                <div class="totm-factor-tile {{#if campPersonalSelected.bedrollExempt}}present{{else if campPersonalSelected.hasBedroll}}present{{else}}missing{{/if}}"
+                     data-tooltip="{{#if campPersonalSelected.bedrollTooltip}}{{{campPersonalSelected.bedrollTooltip}}}{{else if campPersonalSelected.hasBedroll}}{{localize "ionrift-respite.restSetup.camp.bedrollPresent"}}{{else}}{{localize "ionrift-respite.restSetup.camp.bedrollMissing"}}{{/if}}">
+                    <i class="fas {{#if campPersonalSelected.bedrollExempt}}fa-moon{{else}}fa-bed{{/if}} totm-factor-tile-icon" aria-hidden="true"></i>
+                    <span class="totm-factor-tile-label">{{#if campPersonalSelected.bedrollExempt}}{{localize "ionrift-respite.restSetup.camp.bedrollExempt"}}{{else}}{{localize "ionrift-respite.restSetup.camp.bedroll"}}{{/if}}</span>
                     {{#if campPersonalSelected.hasBedroll}}
                     <span class="totm-factor-tile-status present"><i class="fas fa-check" aria-hidden="true"></i></span>
                     {{else}}
@@ -274,9 +274,9 @@
                     {{/if}}
                 </div>
                 <div class="totm-factor-tile {{#if campPersonalSelected.hasTent}}present{{else}}missing{{/if}}"
-                     data-tooltip="{{#if campPersonalSelected.hasTent}}{{localize "ionrift-respite.restSetup.camp.tentPresent"}}{{else}}{{localize "ionrift-respite.restSetup.camp.tentMissing"}}{{/if}}">
+                     data-tooltip="{{#if campPersonalSelected.tentTooltip}}{{{campPersonalSelected.tentTooltip}}}{{else if campPersonalSelected.hasTent}}{{localize "ionrift-respite.restSetup.camp.tentPresent"}}{{else}}{{localize "ionrift-respite.restSetup.camp.tentMissing"}}{{/if}}">
                     <i class="fas fa-campground totm-factor-tile-icon" aria-hidden="true"></i>
-                    <span class="totm-factor-tile-label">{{localize "ionrift-respite.restSetup.camp.tent"}}</span>
+                    <span class="totm-factor-tile-label">{{#if campPersonalSelected.hasTent}}{{localize "ionrift-respite.restSetup.camp.tentCamp"}}{{else}}{{localize "ionrift-respite.restSetup.camp.tent"}}{{/if}}</span>
                     {{#if campPersonalSelected.hasTent}}
                     <span class="totm-factor-tile-status present"><i class="fas fa-check" aria-hidden="true"></i></span>
                     {{else}}

@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Added a remaining-time cooldown display beside Reset Rest State and in the already-rested-today warning.
+
+### Changed
+- Renamed Food & Diet to Food & Sleep and added a per-character Sleeps / No Sleep toggle to override auto-detection.
+- A carried tent now shows as camp-wide shelter for the whole party.
+- Characters that do not sleep (such as elves, Forsaken, constructs, and undead) skip the bedroll requirement and get no extra bonus from carrying one.
+
+### Fixed
+- Short rests now show and spend Hit Dice across every class pool for multiclass characters.
+
 ## [4.5.3] - 2026-12-13
 
 ### Fixed

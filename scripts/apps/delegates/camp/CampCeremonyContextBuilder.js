@@ -454,25 +454,36 @@ export const CampCeremonyContextMethods = {
                 missingLine: def.missingLine
             };
         };
+        const bedrollExempt = Boolean(card.bedrollExempt);
+        const tentCampCovered = Boolean(campScanData.campHasTent || card.hasTent);
+        const tentShared = Boolean(tentCampCovered && !g.hasTent);
         const gearSlots = [
             slot({
                 gearType: "bedroll",
-                title: game.i18n.localize("ionrift-respite.campCeremony.gear.bedroll.title"),
-                icon: "fas fa-bed",
-                owned: g.hasBedroll,
-                deployed: g.bedrollDeployed,
-                canDrag: g.canDragBedroll,
-                benefitLine: game.i18n.localize("ionrift-respite.campCeremony.gear.bedroll.benefit"),
+                title: bedrollExempt
+                    ? game.i18n.localize("ionrift-respite.campCeremony.gear.bedroll.exemptTitle")
+                    : game.i18n.localize("ionrift-respite.campCeremony.gear.bedroll.title"),
+                icon: bedrollExempt ? "fas fa-moon" : "fas fa-bed",
+                owned: bedrollExempt || g.hasBedroll,
+                deployed: !bedrollExempt && g.bedrollDeployed,
+                canDrag: !bedrollExempt && g.canDragBedroll,
+                benefitLine: bedrollExempt
+                    ? game.i18n.format("ionrift-respite.campCeremony.gear.bedroll.exemptBenefit", { reason: card.bedrollExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") })
+                    : game.i18n.localize("ionrift-respite.campCeremony.gear.bedroll.benefit"),
                 missingLine: game.i18n.localize("ionrift-respite.campCeremony.gear.bedroll.missing")
             }),
             slot({
                 gearType: "tent",
-                title: game.i18n.localize("ionrift-respite.campCeremony.gear.tent.title"),
+                title: tentCampCovered
+                    ? game.i18n.localize("ionrift-respite.campCeremony.gear.tent.campTitle")
+                    : game.i18n.localize("ionrift-respite.campCeremony.gear.tent.title"),
                 icon: "fas fa-campground",
-                owned: g.hasTent,
-                deployed: g.tentDeployed,
-                canDrag: g.canDragTent,
-                benefitLine: game.i18n.localize("ionrift-respite.campCeremony.gear.tent.benefit"),
+                owned: tentCampCovered,
+                deployed: g.hasTent && g.tentDeployed,
+                canDrag: g.hasTent && g.canDragTent,
+                benefitLine: tentShared && card.tentCarrierNames
+                    ? game.i18n.format("ionrift-respite.campCeremony.gear.tent.sharedBenefit", { names: card.tentCarrierNames })
+                    : game.i18n.localize("ionrift-respite.campCeremony.gear.tent.benefit"),
                 missingLine: game.i18n.localize("ionrift-respite.campCeremony.gear.tent.missing")
             }),
             slot({
@@ -500,7 +511,9 @@ export const CampCeremonyContextMethods = {
 
         const mitigationHints = [];
         if (hasSuboptimalLine) {
-            if (!g.hasBedroll) {
+            if (bedrollExempt) {
+                mitigationHints.push(game.i18n.format("ionrift-respite.campCeremony.mitigation.bedrollExempt", { reason: card.bedrollExemptReason || game.i18n.localize("ionrift-respite.sleep.defaultReason") }));
+            } else if (!g.hasBedroll) {
                 mitigationHints.push(game.i18n.localize("ionrift-respite.campCeremony.mitigation.carryBedroll"));
             } else {
                 mitigationHints.push(game.i18n.localize("ionrift-respite.campCeremony.mitigation.bedrollApplied"));

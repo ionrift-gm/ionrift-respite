@@ -10,78 +10,201 @@ import {
 const MAX_VALUE_HD_KEY = "maxValueHitDice";
 
 /**
+ * Normalize a Hit Die denomination string or number to "dN" (e.g. "d8", "d10").
+ * Returns null for empty, zero, or invalid values.
+ * @param {string|number|null|undefined} raw
+ * @returns {string|null}
+ */
+function normalizeDenomination(raw) {
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw === "number") {
+        return Number.isFinite(raw) && raw > 0 ? `d${Math.floor(raw)}` : null;
+    }
+    const str = String(raw).trim().toLowerCase();
+    if (!str) return null;
+    const match = str.match(/^d?(\d+)$/);
+    if (!match) return null;
+    const faces = parseInt(match[1], 10);
+    return faces > 0 ? `d${faces}` : null;
+}
+
+/**
  * Pure and controller service for Hit Dice information, spending, and healing modifier resolution.
  * Shared between ShortRestApp and BivouacApp.
  */
 export class HitDiceService {
 
     /**
-     * Inspects class items and system attributes to determine remaining and maximum Hit Dice,
-     * as well as primary die denomination.
+     * Backward-compatible alias for getHitDiceInfo.
+     * @param {Actor} actor
+     * @returns {{ remaining: number, max: number, die: number, pools: Array<object>, hasMultiplePools: boolean, hdPoolSummary: string }}
+     */
+    static getActorHitDiceData(actor) {
+        return this.getHitDiceInfo(actor);
+    }
+
+    /**
+     * Inspects native dnd5e HitDice (system.attributes.hd with classes/bySize) first,
+     * falling back to class items and legacy attributes for other systems or mocks.
      *
      * @param {Actor} actor
-     * @returns {{ remaining: number, max: number, die: number }}
+     * @returns {{
+     *   remaining: number,
+     *   max: number,
+     *   die: number,
+     *   pools: Array<{ denomination: string, die: number, remaining: number, max: number, classes: string[] }>,
+     *   hasMultiplePools: boolean,
+     *   hdPoolSummary: string
+     * }}
      */
     static getHitDiceInfo(actor) {
-        if (!actor) return { remaining: 0, max: 0, die: 8 };
+        if (!actor) {
+            return { remaining: 0, max: 0, die: 8, pools: [], hasMultiplePools: false, hdPoolSummary: "" };
+        }
 
-        const classItems = actor.items?.filter(i => i.type === "class") ?? [];
+        const nativeHd = actor.system?.attributes?.hd;
+        const hasNativeClasses = nativeHd?.classes && (nativeHd.classes instanceof Set ? nativeHd.classes.size > 0 : Array.isArray(nativeHd.classes) && nativeHd.classes.length > 0);
+        const hasNativeBySize = nativeHd?.bySize && typeof nativeHd.bySize === "object" && Object.keys(nativeHd.bySize).length > 0;
 
-        if (classItems.length) {
-            let totalMax = 0;
-            let totalUsed = 0;
+        /** @type {Map<string, { denomination: string, die: number, remaining: number, max: number, classes: string[], _maxLevel: number }>} */
+        const poolMap = new Map();
+        let topClassDie = null;
+        let topClassLevel = -1;
 
-            for (const cls of classItems) {
-                totalMax += cls.system?.levels ?? 0;
-                totalUsed += cls.system?.hitDiceUsed ?? cls.system?.hd?.spent ?? 0;
+        const addClassItem = (cls) => {
+            const denom = normalizeDenomination(cls?.system?.hd?.denomination ?? cls?.system?.hitDice) ?? "d8";
+            const die = parseInt(denom.slice(1), 10) || 8;
+            const max = Number(cls?.system?.hd?.max ?? cls?.system?.levels ?? 0) || 0;
+            const used = Number(cls?.system?.hitDiceUsed ?? cls?.system?.hd?.spent ?? 0) || 0;
+            const remaining = typeof cls?.system?.hd?.value === "number"
+                ? Math.max(0, cls.system.hd.value)
+                : Math.max(0, max - used);
+            const clsName = cls?.name ?? "";
+
+            if (max > topClassLevel) {
+                topClassLevel = max;
+                topClassDie = die;
             }
 
-            // Primary die = highest-level class (first if tied)
-            const sorted = [...classItems].sort((a, b) =>
-                (b.system?.levels ?? 0) - (a.system?.levels ?? 0)
-            );
-            const rawDie = sorted[0]?.system?.hitDice
-                ?? sorted[0]?.system?.hd?.denomination
-                ?? "d8";
-            const primaryDie = typeof rawDie === "string"
-                ? parseInt(rawDie.replace("d", "")) || 8
-                : rawDie;
+            if (!poolMap.has(denom)) {
+                poolMap.set(denom, { denomination: denom, die, remaining: 0, max: 0, classes: [], _maxLevel: 0 });
+            }
+            const pool = poolMap.get(denom);
+            pool.max += max;
+            pool.remaining += remaining;
+            if (max > pool._maxLevel) pool._maxLevel = max;
+            if (clsName) pool.classes.push(clsName);
+        };
+
+        if (hasNativeClasses) {
+            for (const cls of nativeHd.classes) addClassItem(cls);
+        }
+
+        if (hasNativeBySize) {
+            for (const [rawDenom, rawRem] of Object.entries(nativeHd.bySize)) {
+                const denom = normalizeDenomination(rawDenom);
+                if (!denom) continue;
+                const die = parseInt(denom.slice(1), 10) || 8;
+                const rem = Math.max(0, Number(rawRem) || 0);
+                if (!poolMap.has(denom)) {
+                    poolMap.set(denom, { denomination: denom, die, remaining: rem, max: rem, classes: [], _maxLevel: 0 });
+                } else {
+                    const pool = poolMap.get(denom);
+                    pool.remaining = rem;
+                    if (pool.max < rem) pool.max = rem;
+                }
+            }
+        }
+
+        if (!poolMap.size) {
+            const classItems = actor.items?.filter(i => i.type === "class") ?? [];
+            for (const cls of classItems) addClassItem(cls);
+        }
+
+        if (poolMap.size) {
+            const sortedPools = [...poolMap.values()].sort((a, b) => b.die - a.die);
+            const pools = sortedPools.map(({ _maxLevel, ...rest }) => rest);
+            const totalMax = pools.reduce((sum, p) => sum + p.max, 0);
+            const totalRemaining = pools.reduce((sum, p) => sum + p.remaining, 0);
+
+            const topPool = topClassDie ? pools.find(p => p.die === topClassDie) : null;
+            const firstAvailable = pools.find(p => p.remaining > 0);
+            const primaryDie = (topPool && topPool.remaining > 0)
+                ? topPool.die
+                : (firstAvailable?.die ?? topPool?.die ?? pools[0]?.die ?? 8);
+
+            const hasMultiplePools = pools.length > 1;
+            const hdPoolSummary = hasMultiplePools
+                ? pools.map(p => `${p.remaining}/${p.max} ${p.denomination}`).join(" · ")
+                : "";
 
             return {
-                remaining: Math.max(0, totalMax - totalUsed),
+                remaining: Math.max(0, totalRemaining),
                 max: totalMax,
                 die: primaryDie,
+                pools,
+                hasMultiplePools,
+                hdPoolSummary,
             };
         }
 
         // Fallback: no class items (legacy or unusual actor)
-        const hd = actor.system?.attributes?.hd;
-        if (hd && typeof hd.value === "number") {
-            return { remaining: hd.value, max: hd.max ?? 0, die: 8 };
+        if (nativeHd && typeof nativeHd.value === "number") {
+            return {
+                remaining: nativeHd.value,
+                max: nativeHd.max ?? 0,
+                die: 8,
+                pools: [],
+                hasMultiplePools: false,
+                hdPoolSummary: ""
+            };
         }
         const level = actor.system?.details?.level ?? 0;
-        const spent = hd?.spent ?? 0;
-        return { remaining: Math.max(0, level - spent), max: level, die: 8 };
+        const spent = nativeHd?.spent ?? 0;
+        return {
+            remaining: Math.max(0, level - spent),
+            max: level,
+            die: 8,
+            pools: [],
+            hasMultiplePools: false,
+            hdPoolSummary: ""
+        };
     }
 
     /**
      * Finds the denomination string (e.g. "d8", "d10") for actor.rollHitDie().
+     * Honors preferredDenom when that pool has remaining dice; otherwise prefers
+     * native dnd5e largestAvailable or the first pool with remaining dice.
      *
      * @param {Actor} actor
+     * @param {string|number|null} [preferredDenom=null]
      * @returns {string}
      */
-    static getHdDenomination(actor) {
+    static getHdDenomination(actor, preferredDenom = null) {
         if (!actor) return "d8";
-        const classItems = actor.items?.filter(i => i.type === "class") ?? [];
-        if (classItems.length) {
-            const cls = classItems[0];
-            const hd = cls.system?.hitDice ?? cls.system?.hd?.denomination ?? cls.hitDice;
-            if (typeof hd === "string") return hd;
-            if (typeof hd === "number") return `d${hd}`;
+        const preferred = normalizeDenomination(preferredDenom);
+        const info = this.getHitDiceInfo(actor);
+
+        if (info.pools.length) {
+            if (preferred) {
+                const match = info.pools.find(p => p.denomination === preferred);
+                if (match && match.remaining > 0) return match.denomination;
+            }
+            if (info.remaining > 0) {
+                const nativeLargest = normalizeDenomination(actor.system?.attributes?.hd?.largestAvailable);
+                if (nativeLargest) {
+                    const largestMatch = info.pools.find(p => p.denomination === nativeLargest && p.remaining > 0);
+                    if (largestMatch) return largestMatch.denomination;
+                }
+                const firstAvail = info.pools.find(p => p.remaining > 0);
+                if (firstAvail) return firstAvail.denomination;
+            }
+            return preferred ?? info.pools[0].denomination;
         }
+
         const hd = actor.system?.attributes?.hd;
-        if (typeof hd === "string") return hd;
-        return "d8";
+        if (typeof hd === "string") return normalizeDenomination(hd) ?? "d8";
+        return preferred ?? "d8";
     }
 
     /**
@@ -89,17 +212,22 @@ export class HitDiceService {
      * and adjusts HP if needed.
      *
      * @param {Actor} actor
+     * @param {{ denomination?: string|number|null }|string} [options={}]
      * @returns {Promise<{
      *   roll: Roll|null,
      *   rollTotal: number,
      *   adjustedTotal: number,
      *   die: number,
+     *   denomination: string,
      *   conMod: number,
      *   annotations: string[]
      * }|null>}
      */
-    static async spendHitDie(actor) {
+    static async spendHitDie(actor, options = {}) {
         if (!actor) return null;
+
+        const requestedRaw = typeof options === "string" ? options : options?.denomination;
+        const requestedDenom = normalizeDenomination(requestedRaw);
 
         const hdData = this.getHitDiceInfo(actor);
         if (hdData.remaining <= 0) {
@@ -107,13 +235,23 @@ export class HitDiceService {
             return null;
         }
 
+        if (hdData.pools.length && requestedDenom) {
+            const reqPool = hdData.pools.find(p => p.denomination === requestedDenom);
+            if (reqPool && reqPool.max > 0 && reqPool.remaining <= 0) {
+                ui.notifications?.warn?.(game.i18n.format("ionrift-respite.hitDice.noHitDiceRemaining", { name: `${actor.name} (${requestedDenom})` }));
+                return null;
+            }
+        }
+
         const hp = actor.system?.attributes?.hp ?? {};
         const hpBefore = hp.value ?? 0;
         const hpMax = hp.effectiveMax ?? hp.max ?? 0;
 
+        const denom = this.getHdDenomination(actor, requestedDenom);
+        const spentDie = parseInt(String(denom).replace(/^d/i, ""), 10) || hdData.die;
+
         let roll;
         try {
-            const denom = this.getHdDenomination(actor);
             // modifyHitPoints: false keeps the system from writing HP before the die settles.
             roll = await settleAfter(() => actor.rollHitDie(
                 { denomination: denom, modifyHitPoints: false },
@@ -140,7 +278,7 @@ export class HitDiceService {
 
         let rawDie = rollTotal - conMod;
         const maxHdEnabled = !!game.settings?.get?.(MODULE_ID, MAX_VALUE_HD_KEY);
-        const maxOverride = HitDieModifiers.applyMaxValueOverride(maxHdEnabled, rawDie, hdData.die);
+        const maxOverride = HitDieModifiers.applyMaxValueOverride(maxHdEnabled, rawDie, spentDie);
         rawDie = maxOverride.rawDie;
         const { adjustedTotal, annotations } = HitDieModifiers.modifyRoll(rawDie, conMod, modifiers);
         const mergedAnnotations = [...maxOverride.annotations, ...annotations];
@@ -151,7 +289,8 @@ export class HitDiceService {
             roll: singleRoll,
             rollTotal,
             adjustedTotal,
-            die: hdData.die,
+            die: spentDie,
+            denomination: denom,
             conMod,
             annotations: mergedAnnotations
         };

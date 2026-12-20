@@ -794,7 +794,9 @@
 .hd-actions-right {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
     flex-shrink: 0;
 }
 
@@ -4174,7 +4176,9 @@
 .gm-card-hd-actions {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
 }
 
 .btn-spend-purple.mini {
