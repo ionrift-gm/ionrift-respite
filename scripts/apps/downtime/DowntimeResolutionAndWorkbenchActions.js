@@ -1,6 +1,7 @@
 import { getPartyActors } from "../../services/party/partyActors.js";
 import { ImageResolver } from "../../utils/ImageResolver.js";
 import { DowntimeBatchEngine } from "../../services/downtime/DowntimeBatchEngine.js";
+import { planFromEdits } from "../../services/downtime/DowntimeSupplyPlan.js";
 import { CalendarHandler } from "../../services/rest/session/CalendarHandler.js";
 import {
     emitRestSessionDelta,
@@ -320,6 +321,7 @@ export class DowntimeResolutionActions {
         if (!entry) return;
         entry.mustRoll = Boolean(target.checked);
         entry.waived = !entry.mustRoll;
+        entry.isGmSet = true;
         this._saveSessionState();
         this._broadcastSync();
         this.render();
@@ -370,6 +372,7 @@ export class DowntimeResolutionActions {
             if (entry) {
                 entry.mustRoll = false;
                 entry.waived = true;
+                entry.isGmSet = true;
             }
         }
         this._saveSessionState();
@@ -385,6 +388,7 @@ export class DowntimeResolutionActions {
         const entry = this._getOrCreateExhaustionEntry(game.actors.get(actorId));
         if (!entry) return;
         entry.dc = Math.max(5, Math.min(30, (entry.dc ?? 10) + delta));
+        entry.isGmSet = true;
         this._saveSessionState();
         this._broadcastSync();
         this.render();
@@ -398,6 +402,7 @@ export class DowntimeResolutionActions {
         const entry = this._getOrCreateExhaustionEntry(game.actors.get(actorId));
         if (!entry) return;
         entry.dc = Math.max(5, Math.min(30, val));
+        entry.isGmSet = true;
         this._saveSessionState();
         this._broadcastSync();
         this.render();
@@ -461,6 +466,10 @@ export class DowntimeResolutionActions {
             foodDaysNeeded: this._campLogistics._foodDaysNeeded,
             patronSuppliedDays: this._patronSuppliedDays,
             foodNominations: this._foodNominations,
+            supplyPlans: new Map(party.map(actor => [
+                actor.id,
+                planFromEdits(this._sustenanceEdits.get(actor.id), this._sustenanceSnapshot.get(actor.id))
+            ])),
             departureMeals: this._departureMeals,
             sendoffApplied: this._sendoffApplied ?? [],
             gatheringSchedule: this._gatheringSchedule,

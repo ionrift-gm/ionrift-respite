@@ -198,11 +198,17 @@ class DowntimeSyncAndRenderMixin {
             enforceTent: options.enforceTent ?? this._campLogistics._enforceTent
         });
     }
-    _getOrCreateExhaustionEntry(actor, personalCard = null, hasStarvationRisk = false, currentFire = "unlit") {
+    /**
+     * The dawn save for one character. It is worked out again when food or water becomes
+     * short, or stops being short, until it is rolled or the GM changes it.
+     */
+    _getOrCreateExhaustionEntry(actor, personalCard = null, isSupplyShort = false, currentFire = "unlit") {
         if (!actor) return null;
         if (!this._exhaustionDraft) this._exhaustionDraft = new Map();
         let entry = this._exhaustionDraft.get(actor.id);
-        if (!entry) {
+        const isStale = !!entry && !!personalCard && !entry.rolled && !entry.isGmSet
+            && Boolean(entry.isSupplyShort) !== isSupplyShort;
+        if (!entry || isStale) {
             const haven = this._budgetDelegate?.haven ?? "wilderness";
             const isSafeHaven = haven === "civilized";
             const comfort = personalCard?.personalComfort ?? "rough";
@@ -213,18 +219,18 @@ class DowntimeSyncAndRenderMixin {
                 ? getPf2eFortitudeSaveDC(comfort, actorLevel)
                 : (comfort === "rough" ? 10 : (comfort === "hostile" ? 15 : null));
             const exhaustionDC = isSafeHaven ? null : (personalCard?.recovery?.exhaustionDC ?? fallbackComfortDc);
-            const starvationDC = hasStarvationRisk
+            const starvationDC = isSupplyShort
                 ? (pf2e ? resolvePf2eEventDC(15, actorLevel, adapter) : 15)
                 : null;
             const defaultBaseDc = pf2e ? resolvePf2eEventDC(10, actorLevel, adapter) : 10;
             const targetDC = Math.max(exhaustionDC ?? defaultBaseDc, starvationDC ?? defaultBaseDc);
-            const hasHazard = !isSafeHaven && (Boolean(exhaustionDC) || hasStarvationRisk || comfort === "rough" || comfort === "hostile");
+            const hasHazard = !isSafeHaven && (Boolean(exhaustionDC) || isSupplyShort || comfort === "rough" || comfort === "hostile");
 
             const reasons = [];
             if (isSafeHaven) {
                 reasons.push("Safe Haven: warm shelter & supplies");
             } else {
-                if (hasStarvationRisk) reasons.push("Food/water shortfall");
+                if (isSupplyShort) reasons.push("Food/water shortfall");
                 if (comfort === "hostile") reasons.push("Hostile wilderness exposure");
                 else if (comfort === "rough") reasons.push("Rough camp conditions");
                 if (!personalCard?.hasBedroll && !personalCard?.bedrollWaived && !personalCard?.bedrollExempt) reasons.push("Missing bedroll");
@@ -241,7 +247,8 @@ class DowntimeSyncAndRenderMixin {
                 actorImg: (actor.img && actor.img.trim() !== "") ? actor.img : "icons/svg/mystery-man.svg",
                 mustRoll: hasHazard,
                 waived: !hasHazard,
-                advMode: defaultAdvMode,
+                advMode: entry?.advMode ?? defaultAdvMode,
+                isSupplyShort,
                 dc: targetDC,
                 reason: reasons.join(" · "),
                 rolled: false,

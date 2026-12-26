@@ -4,6 +4,7 @@ import { Logger } from "../../utils/Logger.js";
 import { ItemClassifier } from "../party/ItemClassifier.js";
 import { getSleepExemption } from "../party/SleepTraitDetector.js";
 import { consumeItem } from "../meal/inventory/MealItemConsumer.js";
+import { drinkPlannedWater, eatPlannedFood } from "./DowntimeSupplyPlan.js";
 import { getItemAvailableUnits } from "../meal/inventory/MealInventoryHelpers.js";
 import { dispatchWellFedMealServing, stampWellFedDuration } from "../meal/buffs/WellFedService.js";
 import { SustenanceEngine } from "../rest/gritty/SustenanceEngine.js";
@@ -37,6 +38,7 @@ export class DowntimeBatchEngine {
      * @param {"civilized"|"wilderness"} [params.haven="wilderness"]
      * @param {string} [params.fireLevel="campfire"]
      * @param {number} [params.patronSuppliedDays=0]
+     * @param {Map<string, object>} [params.supplyPlans] Player edits to the week's food and water, by actor id
      * @param {Array<object>} [params.encounterResults=[]]
      * @param {string} [params.campComfort="rough"]
      * @param {string} [params.terrainTag="forest"]
@@ -50,6 +52,7 @@ export class DowntimeBatchEngine {
         foodDaysNeeded = null,
         patronSuppliedDays = 0,
         foodNominations = null,
+        supplyPlans = null,
         departureMeals = null,
         sendoffApplied = null,
         encounterResults = [],
@@ -547,7 +550,11 @@ export class DowntimeBatchEngine {
 
                 const alreadyFedDay7 = fedDay7ActorIds.has(actor.id);
                 const actorDays = alreadyFedDay7 ? Math.max(0, effectiveDaysNeeded - 1) : effectiveDaysNeeded;
-                let actorFoodUnitsNeeded = actorDays * fpd;
+                const supplyPlan = supplyPlans?.get?.(actor.id) ?? null;
+                const planned = await eatPlannedFood(actor, supplyPlan, { days: actorDays, unitsPerDay: fpd, isDepartureFed: alreadyFedDay7 });
+                totalRationsConsumed += planned.eaten;
+                if (planned.waterCredit > 0) dualWaterCredits.set(actor.id, (dualWaterCredits.get(actor.id) ?? 0) + planned.waterCredit);
+                let actorFoodUnitsNeeded = planned.unitsLeft;
 
                 // 1. First offset by fresh harvested provisions if available
                 if (downtimeLarder.rations > 0 && actorFoodUnitsNeeded > 0) {
@@ -603,19 +610,20 @@ export class DowntimeBatchEngine {
                 }
 
                 // Record food shortfall
-                const foodShortfallDays = (fpd > 0) ? Math.ceil(actorFoodUnitsNeeded / fpd) : 0;
+                const foodShortfallDays = (fpd > 0) ? planned.missedDays + Math.ceil(actorFoodUnitsNeeded / fpd) : 0;
                 characterFoodShortfalls.set(actor.id, foodShortfallDays);
                 if (foodShortfallDays > 0) {
                     outcome?.notes.push(game.i18n.format("ionrift-respite.downtimeBatch.starvationRiskNote", { days: foodShortfallDays }));
                 }
 
                 // 3. Water Consumption
-                const totalWaterUnitsNeeded = effectiveDaysNeeded * wpd;
+                const drunk = supplyPlan?.water ? await drinkPlannedWater(actor, supplyPlan.water) : null;
+                const totalWaterUnitsNeeded = drunk?.needed ?? (effectiveDaysNeeded * wpd);
                 const waterFromDualFood = dualWaterCredits.get(actor.id) ?? 0;
                 let waterNeededFromSources = Math.max(0, totalWaterUnitsNeeded - waterFromDualFood);
                 let waterConsumedFromSources = 0;
 
-                if (waterNeededFromSources > 0) {
+                if (!drunk && waterNeededFromSources > 0) {
                     const waterOptions = buildWaterOptions(actor, terrainMealRules);
                     for (const opt of waterOptions) {
                         if (waterNeededFromSources <= 0) break;
@@ -628,9 +636,9 @@ export class DowntimeBatchEngine {
                     }
                 }
 
-                const totalWaterFulfilled = Math.min(totalWaterUnitsNeeded, waterFromDualFood + waterConsumedFromSources);
+                const totalWaterFulfilled = drunk?.fulfilled ?? Math.min(totalWaterUnitsNeeded, waterFromDualFood + waterConsumedFromSources);
                 const waterShortfallUnits = Math.max(0, totalWaterUnitsNeeded - totalWaterFulfilled);
-                const waterShortfallDays = (wpd > 0) ? Math.ceil(waterShortfallUnits / wpd) : 0;
+                const waterShortfallDays = drunk?.shortDays ?? ((wpd > 0) ? Math.ceil(waterShortfallUnits / wpd) : 0);
                 characterWaterShortfalls.set(actor.id, waterShortfallDays);
 
                 if (totalWaterUnitsNeeded > 0) {

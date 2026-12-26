@@ -526,8 +526,8 @@ export function buildDowntimePartyAndNightContext(app, {
 
         const exhaustionRoster = party.map(actor => {
             const personalCard = characters.find(c => c.id === actor.id) ?? null;
-            const hasStarvation = Boolean(personalCard?.hasStarvationRisk);
-            const entry = app._getOrCreateExhaustionEntry(actor, personalCard, hasStarvation, currentFire);
+            const isSupplyShort = Boolean(personalCard?.hasStarvationRisk || personalCard?.hasDehydrationRisk);
+            const entry = app._getOrCreateExhaustionEntry(actor, personalCard, isSupplyShort, currentFire);
 
             let conMod = 0;
             try {

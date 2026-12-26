@@ -3,7 +3,7 @@ import { ItemClassifier } from "../../services/party/ItemClassifier.js";
 import { ActivityRegistry } from "../../data/downtime/ActivityRegistry.js";
 import { buildSkillCheckSummary } from "../../services/downtime/DowntimeSkillCheck.js";
 import { craftPlanNeedsEscape } from "../../services/downtime/craftPlanEscape.js";
-import { applySustenancePlan, clonePours, countPintsLeft } from "../../services/meal/phase/SustenanceEditPlan.js";
+import { applySustenancePlan, clonePours, countPintsLeft, pourCount } from "../../services/meal/phase/SustenanceEditPlan.js";
 import { canGatherInTerrain } from "../../services/travel/settings/TravelSettings.js";
 import { bulletTip, buildSustenanceDiegetic } from "./DowntimeSustenanceBuilder.js";
 
@@ -241,6 +241,17 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
             foodFlow.fedDaysCount = haven === "civilized" ? 7 : Math.max(0, 7 - foodShortfallDays);
             waterFlow.shortfallDays = waterShortfallDays;
             waterFlow.isShort = hasDehydrationRisk;
+            if (haven === "wilderness" && Object.keys(sustenancePlan?.water ?? {}).length) {
+                waterFlow.consumed = waterDailyPips.reduce((sum, pip) => sum + pourCount(pip.pours), 0);
+                waterFlow.remaining = departureDrinkOptions.reduce((sum, drink) => sum + drink.pintsLeft, 0);
+                waterFlow.shortfallUnits = Math.max(0, waterFlow.needed - waterFlow.consumed);
+                autoWaterTooltip = bulletTip(hasDehydrationRisk ? "Water short" : "Water", [
+                    `${waterFlow.consumed} of ${waterFlow.needed} units`,
+                    hasDehydrationRisk ? `${waterShortfallDays} days short` : "",
+                    `${waterFlow.remaining} left in the pack`,
+                    hasDehydrationRisk ? "DC 15 Constitution save, or exhaustion" : ""
+                ]);
+            }
             waterFlow.hydratedDaysCount = haven === "civilized" ? 7 : Math.max(0, 7 - waterShortfallDays);
             app._sustenanceSnapshot.set(actor.id, {
                 food: foodDailyPips.map(pip => ({
