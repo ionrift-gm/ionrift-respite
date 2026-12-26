@@ -262,7 +262,7 @@ export class TerrainRegistry {
             icon: "fas fa-puzzle-piece",
             comfort: "rough",
             travelActivities: [],
-            mealRules: { waterPerDay: 1, foodPerDay: 1 },
+            mealRules: { waterPerDay: MEAL_DEFAULTS.waterPerDay, foodPerDay: MEAL_DEFAULTS.foodPerDay },
             custom: true,
             customNote: game.i18n.localize("ionrift-respite.terrainRegistry.customNote")
         };

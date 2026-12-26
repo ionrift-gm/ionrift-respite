@@ -3,7 +3,7 @@
  * the supplied buffs, and credit satiation into the active rest's meal tracking.
  */
 
-import { MODULE_ID } from "../inventory/MealConstants.js";
+import { MEAL_DEFAULTS, MODULE_ID } from "../inventory/MealConstants.js";
 
 /**
  * Build a party-meal snapshot that carries the supplied buffs so the
@@ -37,8 +37,8 @@ export async function creditCommunalSatiation(snapshot, partyIds) {
     const satiates = Array.isArray(rf.satiates) ? rf.satiates : [];
     if (!satiates.length) return false;
 
-    let foodPerDay = 1;
-    let waterPerDay = 2;
+    let foodPerDay = MEAL_DEFAULTS.foodPerDay;
+    let waterPerDay = MEAL_DEFAULTS.waterPerDay;
     try {
         const { TerrainRegistry } = await import("../../events/resolve/TerrainRegistry.js");
         const tag = restApp._engine?.terrainTag ?? restApp._selectedTerrain ?? "forest";
