@@ -65,7 +65,7 @@ class DowntimePlanningMixin {
         if (hole < 0) return;
         const day = snap.water[hole];
         const room = (day.need || 0) - pourCount(day.pours);
-        const already = (day.pours ?? [])
+        const already = snap.water.flatMap(entry => entry.pours ?? [])
             .filter(pour => pour.itemId === itemId)
             .reduce((sum, pour) => sum + (pour.pints || 0), 0);
         const stock = Number(available);

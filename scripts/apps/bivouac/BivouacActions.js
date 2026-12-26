@@ -488,12 +488,17 @@ export const BivouacActionMethods = {
             const result = await SustenanceEngine.resolveBivouacActorMeal(actor, {
                 isChefFed: isActorChefFed,
                 isOutlanderShielded: !isActorChefFed && outlanderStatus.isEligible,
-                selectedItemId: (choice === "starve") ? null : selectedItemId
+                selectedItemId,
+                isFasting: choice === "starve",
+                terrainTag: this._terrainTag
             });
 
-            if (result.ate) {
-                sustenanceLines.push(game.i18n.format("ionrift-respite.bivouac.summary.ate", { actor: actor.name, item: result.itemName, source: result.source }));
-            } else {
+            if (result.ate && result.starving) {
+                sustenanceLines.push(game.i18n.format("ionrift-respite.bivouac.summary.ateShort", { actor: actor.name, eaten: result.rationsDeducted, needed: result.rationsNeeded, count: result.restsSinceFood }));
+            } else if (result.ate) {
+                const item = result.rationsNeeded > 1 ? `${result.itemName} \u00d7${result.rationsDeducted}` : result.itemName;
+                sustenanceLines.push(game.i18n.format("ionrift-respite.bivouac.summary.ate", { actor: actor.name, item, source: result.source }));
+            } else if (result.starving) {
                 sustenanceLines.push(game.i18n.format("ionrift-respite.bivouac.summary.starved", { actor: actor.name, count: result.restsSinceFood }));
             }
 
@@ -506,7 +511,8 @@ export const BivouacActionMethods = {
 
             const waterResult = await SustenanceEngine.resolveBivouacActorWater(actor, {
                 isOutlanderShielded: outlanderStatus.isEligible,
-                selectedItemId: (wChoice === "thirsty") ? null : selectedWaterItemId,
+                selectedItemId: selectedWaterItemId,
+                isThirsting: wChoice === "thirsty",
                 terrainTag: this._terrainTag
             });
 

@@ -1,5 +1,5 @@
 import { SpoilageClock } from "../../services/meal/spoilage/SpoilageClock.js";
-import { waterGlassFromPints } from "../../services/meal/phase/SustenanceEditPlan.js";
+import { foodFill, waterGlassFromPints } from "../../services/meal/phase/SustenanceEditPlan.js";
 import { normalizeBeverageClass } from "../../services/meal/phase/MealOptionBuilder.js";
 
 export function tipEsc(value) {
@@ -16,6 +16,13 @@ export function bulletTip(title, lines) {
     const items = (lines ?? []).filter(Boolean).map(line => `<li>${tipEsc(line)}</li>`).join("");
     const head = title ? `<div class='tooltip-title'>${tipEsc(title)}</div>` : "";
     return `<div class='ledger-tip'>${head}<ul>${items}</ul></div>`;
+}
+
+/** Icon and rollover for a need that differs from usual. */
+export function needReasonView(reason) {
+    if (!reason) return null;
+    const { food, water, img, icon, title, lines } = reason;
+    return { food, water, img, icon, tooltip: bulletTip(title, lines) };
 }
 
 export const GATHERING_DAYS = 7;
@@ -52,7 +59,7 @@ export function buildSustenanceDiegetic({
     selectedDepartureMeal, selectedDepartureDrink,
     departureFoodOptions, departureDrinkOptions,
     climateLabel, climateTooltip, isTraitPill,
-    waterNeedPerDay, mealsLocked, canUnlock
+    waterNeedPerDay, mealsLocked, canUnlock, needReason
 }) {
     const foodBudgetDone = !foodFlow?.isShort;
     const waterBudgetDone = !waterFlow?.isShort;
@@ -73,6 +80,9 @@ export function buildSustenanceDiegetic({
         ...spoilFor(pip.isCleared ? "" : pip.itemId),
         isSend: pip.isDeparture ?? false,
         isBuff: false,
+        slotIndex: i,
+        ...(pip.need > 1 ? foodFill(pip.isFed && !pip.isCleared ? pip.need : 0, pip.need) : {}),
+        countText: pip.need > 1 && pip.isFed && !pip.isCleared ? `\u00d7${pip.need}` : "",
         editable: !!pip.editable
     }));
 
@@ -145,7 +155,7 @@ export function buildSustenanceDiegetic({
         ...SpoilageClock.viewFromOption(o)
     }));
     const waterInventory = (departureDrinkOptions ?? []).map(o => ({
-        id: o.id, name: o.name, img: o.img ?? "", available: o.quantity, hasBuff: o.hasBuff, isDry: o.quantity <= 0, isSelected: o.isSelected,
+        id: o.id, name: o.name, img: o.img ?? "", available: o.pintsLeft ?? o.quantity, stock: o.pintStock, hasBuff: o.hasBuff, isDry: (o.pintsLeft ?? o.quantity) <= 0, isSelected: o.isSelected,
         ...SpoilageClock.viewFromOption(o)
     }));
 
@@ -155,6 +165,7 @@ export function buildSustenanceDiegetic({
         mealsLocked: Boolean(mealsLocked),
         canUnlock: Boolean(canUnlock),
         canInteract: Boolean(canUnlock),
+        needReason: needReasonView(needReason),
         trait: isTraitPill ? { label: climateLabel, tooltip: climateTooltip } : null,
         food: {
             budget: { text: foodBudgetDone ? game.i18n.localize("ionrift-respite.downtimeLedger.fed") : game.i18n.format("ionrift-respite.downtimeLedger.daysShort", { days: foodFlow?.shortfallDays ?? 0 }), isDone: foodBudgetDone },

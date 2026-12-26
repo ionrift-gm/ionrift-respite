@@ -14,8 +14,9 @@ import { getPartyActors } from "../../../services/party/partyActors.js";
 import { ItemClassifier } from "../../../services/party/ItemClassifier.js";
 import { SpoilageClock } from "../../../services/meal/spoilage/SpoilageClock.js";
 import { normalizeBeverageClass, sendoffFromPlaced } from "../../../services/meal/phase/MealOptionBuilder.js";
-import { waterGlassFromPints } from "../../../services/meal/phase/SustenanceEditPlan.js";
+import { collapseFoodSlots, waterGlassFromPints } from "../../../services/meal/phase/SustenanceEditPlan.js";
 import { sustenanceTrayRows } from "../../../services/meal/phase/SustenanceTray.js";
+import { needReasonView } from "../../downtime/DowntimeSustenanceBuilder.js";
 
 export function buildEventsPhaseContext(app, encountersEnabled) {
     return {
@@ -406,12 +407,13 @@ export function buildMealPhaseContext(app, showMealContent) {
                         ...SpoilageClock.viewFromOption(opt)
                     };
                 });
+                const shownFoodSlots = collapseFoodSlots(foodSlots);
                 const waterNeed = card.waterRequired ?? 0;
                 const foodNeed = card.foodRequired ?? foodSlots.length;
                 const foodFilled = card.foodFilledCount ?? foodSlots.filter(slot => !slot.isEmpty).length;
                 const foodBudgetText = foodNeed <= 0
                     ? game.i18n.localize("ionrift-respite.restPrepare.sustenance.notNeeded")
-                    : (card.foodSufficient ? game.i18n.localize("ionrift-respite.restPrepare.sustenance.fed") : (foodNeed > 1 ? `${foodFilled}/${foodNeed}` : game.i18n.localize("ionrift-respite.restPrepare.sustenance.hungry")));
+                    : (card.foodSufficient ? game.i18n.localize("ionrift-respite.restPrepare.sustenance.fed") : (foodNeed > 1 ? game.i18n.format("ionrift-respite.restPrepare.sustenance.shortPints", { count: Math.max(0, foodNeed - foodFilled) }) : game.i18n.localize("ionrift-respite.restPrepare.sustenance.hungry")));
                 const waterFilled = card.waterFilledCount ?? 0;
                 // Compact water slots so filled slots always pack from the bottom up (no holes in the stack)
                 const filledSlots = (card.waterSlots ?? []).filter(s => s && s.filled && s.selected && s.selected !== "skip");
@@ -456,6 +458,7 @@ export function buildMealPhaseContext(app, showMealContent) {
                     mealsSubmitted,
                     mealsLocked: mealsSubmitted,
                     trait: null,
+                    needReason: needReasonView(card.needReason),
                     terrainNote: card.terrainNote ?? null,
                     terrainAlertClass: card.terrainAlertClass ?? "",
                     terrainAlertIcon: card.terrainAlertIcon ?? "fas fa-info-circle",
@@ -464,7 +467,7 @@ export function buildMealPhaseContext(app, showMealContent) {
                             text: foodBudgetText,
                             isDone: foodNeed <= 0 || Boolean(card.foodSufficient)
                         },
-                        slots: foodSlots,
+                        slots: shownFoodSlots,
                         sendoff: sendoffFromPlaced(placedFood),
                         inventory: foodInv
                     },

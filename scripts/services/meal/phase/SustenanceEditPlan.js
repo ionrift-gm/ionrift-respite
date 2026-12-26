@@ -63,7 +63,7 @@ export function applySustenancePlan(plan, foodPips, waterPips, foodOptions) {
             continue;
         }
         if (edit?.itemId) {
-            const units = pip.units || 1;
+            const units = pip.units || pip.need || 1;
             if (pip.itemId !== edit.itemId) {
                 if (pip.itemId) giveFood(foodOptions, pip.itemId, units, pip.name);
                 takeFood(foodOptions, edit.itemId, units);
@@ -109,6 +109,27 @@ export function applySustenancePlan(plan, foodPips, waterPips, foodOptions) {
 
 export function pourCount(pours) {
     return (pours ?? []).reduce((sum, pour) => sum + (pour.pints || 0), 0);
+}
+
+/**
+ * Pints of each carried drink still unpoured this week, for the water tray.
+ * `pintStock` is everything that can be poured, `pintsLeft` what is not in a day yet.
+ * @param {object[]} drinks Tray options, changed in place
+ * @param {{ itemId: string, totalPints: number }[]} waterOptions
+ * @param {object[]} waterPips
+ * @param {string|null} departureDrinkId Keeps one pint back for the send-off
+ */
+export function countPintsLeft(drinks, waterOptions, waterPips, departureDrinkId = null) {
+    const totals = new Map((waterOptions ?? []).map(option => [option.itemId, option.totalPints ?? 0]));
+    const poured = new Map();
+    for (const pour of (waterPips ?? []).flatMap(pip => pip.pours ?? [])) {
+        if (pour.itemId) poured.set(pour.itemId, (poured.get(pour.itemId) ?? 0) + (pour.pints || 0));
+    }
+    for (const drink of drinks ?? []) {
+        const heldBack = drink.id === departureDrinkId ? 1 : 0;
+        drink.pintStock = Math.max(0, (totals.get(drink.id) ?? 0) - heldBack);
+        drink.pintsLeft = Math.max(0, drink.pintStock - (poured.get(drink.id) ?? 0));
+    }
 }
 
 export function clonePours(pours) {
@@ -191,6 +212,37 @@ export function undoWaterAssignment(water, pourSizes, mode) {
     let cut = filled.length;
     while (cut > 0 && filled[cut - 1] === id) cut -= 1;
     return { water: filled.slice(0, cut), waterPours: [] };
+}
+
+/**
+ * Show one night's food as a single slot that fills like the water glass. The slot
+ * stands for the last food placed, so a click takes one ration off and a drop adds one.
+ * @param {object[]} slots
+ * @returns {object[]}
+ */
+export function collapseFoodSlots(slots) {
+    const list = Array.isArray(slots) ? slots : [];
+    if (list.length <= 1) return list.map((slot, slotIndex) => ({ ...slot, slotIndex }));
+    const filled = list.filter(slot => !slot.isEmpty).length;
+    const last = list.findLastIndex(slot => !slot.isEmpty);
+    const slotIndex = Math.max(0, last);
+    return [{ ...list[slotIndex], slotIndex, ...foodFill(filled, list.length) }];
+}
+
+/**
+ * How full a food slot looks. Notches mark where each ration ends.
+ * @param {number} filled
+ * @param {number} need
+ */
+export function foodFill(filled, need) {
+    const percent = count => Math.round((count / need) * 100);
+    return {
+        filled,
+        need,
+        fillPercent: need > 0 ? percent(filled) : 0,
+        isPartFilled: filled > 0 && filled < need,
+        notches: Array.from({ length: Math.max(0, need - 1) }, (_, i) => percent(i + 1))
+    };
 }
 
 /**

@@ -26,6 +26,7 @@ import {
 } from "../delegates/crafting/DetectMagicDelegate.js";
 import { isWorkbenchIdentifyUiEnabled } from "../../data/RestConstants.js";
 import { BaseShortRestApp } from "../rest/BaseShortRestApp.js";
+import { needReasonView } from "../downtime/DowntimeSustenanceBuilder.js";
 
 /**
  * Bivouac HUD Application.
@@ -346,7 +347,8 @@ export class BivouacApp extends BaseShortRestApp {
             // Sustenance display
             const isChefFed = this._isActorChefFed(actor.id, party);
             const isOutlanderShielded = !isChefFed && outlanderStatus.isEligible;
-            let platedItem = null;
+            const nightNeeds = SustenanceEngine.getBivouacNeeds(actor, this._terrainTag);
+            let foodPlan = null;
 
             const choice = this._plateChoices.get(actor.id);
             if (choice === "starve") {
@@ -354,12 +356,16 @@ export class BivouacApp extends BaseShortRestApp {
             } else if (choice === "forage") {
                 // Outlander wild forage explicitly selected
             } else if (choice && choice !== "chef") {
-                platedItem = actor.items?.get(choice) ?? null;
+                foodPlan = SustenanceEngine.planBivouacFood(actor, nightNeeds.food, choice);
             } else if (!isChefFed && !isOutlanderShielded) {
-                platedItem = SustenanceEngine.getProtectedShelfCandidate(actor).item;
+                foodPlan = SustenanceEngine.planBivouacFood(actor, nightNeeds.food);
             }
+            const platedItem = foodPlan?.item ?? null;
+            const isFoodShort = !!platedItem && foodPlan.covered < nightNeeds.food;
+            const foodAmount = isFoodShort ? `${foodPlan.covered}/${nightNeeds.food}` : `\u00d7${nightNeeds.food}`;
+            const isFoodExempt = nightNeeds.food <= 0;
 
-            const isStarving = !isChefFed && !isOutlanderShielded && !platedItem;
+            const isStarving = !isChefFed && !isOutlanderShielded && !platedItem && !isFoodExempt;
 
             // Water display - personal inventory only
             let waterPlate = null;
@@ -371,19 +377,21 @@ export class BivouacApp extends BaseShortRestApp {
                 };
             } else {
                 const wChoice = this._waterChoices.get(actor.id);
-                let waterItem = null;
+                const waterPlan = wChoice === "thirsty"
+                    ? null
+                    : SustenanceEngine.planBivouacWater(actor, nightNeeds.water, wChoice);
+                const waterItem = waterPlan?.item ?? null;
 
-                if (wChoice === "thirsty") {
-                    // Thirsty explicitly selected
-                } else if (wChoice) {
-                    waterItem = actor.items?.get(wChoice) ?? null;
-                } else {
-                    waterItem = SustenanceEngine.getCandidateWater(actor);
-                }
-
-                if (waterItem) {
+                if (nightNeeds.water <= 0) {
+                    // Nothing to drink tonight, so no plate
+                } else if (waterItem) {
+                    const isShort = waterPlan.covered < nightNeeds.water;
                     waterPlate = {
                         isWater: true,
+                        isShort,
+                        amount: game.i18n.format("ionrift-respite.bivouac.water.pints", {
+                            count: isShort ? `${waterPlan.covered}/${nightNeeds.water}` : nightNeeds.water
+                        }),
                         label: waterItem.name,
                         tooltip: game.i18n.format("ionrift-respite.bivouac.water.personalTooltip", { item: waterItem.name }),
                         canInteract: isOwner
@@ -517,6 +525,10 @@ export class BivouacApp extends BaseShortRestApp {
                 foragerName,
                 isChefFed,
                 platedItem,
+                foodAmount,
+                needReason: needReasonView(nightNeeds.reason),
+                isFoodShort,
+                isFoodExempt,
                 isStarving,
                 waterPlate,
                 isEligibleBard,

@@ -95,8 +95,14 @@
                 </div>
             </div>
 
-            {{!-- Feature & Sustenance Badges (if any) --}}
-            {{#if (or srRechargeBadges.length spellRecovery isStarving waterPlate.isDehydrated isChefFed hasClaimedChefTreat)}}
+            {{#if hasSustenanceSlot}}
+            <div class="gm-card-sustenance-row">
+                {{> sustenanceChips}}
+            </div>
+            {{/if}}
+
+            {{!-- Feature & Sustenance Badges (if any). The chips above already cover hunger and thirst. --}}
+            {{#if (or srRechargeBadges.length spellRecovery hasClaimedChefTreat (and (not hasSustenanceSlot) (or isStarving waterPlate.isDehydrated isChefFed)))}}
             <div class="gm-card-badges-row">
                 {{#if spellRecovery}}
                 <span class="badge-feature-passive mini" data-tooltip="{{spellRecovery.featureName}}"><i class="fas fa-hat-wizard"></i> {{spellRecovery.featureName}}</span>
@@ -107,6 +113,7 @@
                 {{#if hasClaimedChefTreat}}
                 <span class="badge-feature-passive mini" data-tooltip="{{{localize "ionrift-respite.restGmPartyDeck.chefTreatTooltip"}}}"><i class="fas fa-cookie-bite"></i> {{localize "ionrift-respite.restGmPartyDeck.treat"}}</span>
                 {{/if}}
+                {{#unless hasSustenanceSlot}}
                 {{#if isChefFed}}
                 <span class="badge-feature-passive mini" data-tooltip="{{{localize "ionrift-respite.restGmPartyDeck.chefMealTooltip"}}}"><i class="fas fa-utensils"></i> {{localize "ionrift-respite.restGmPartyDeck.fed"}}</span>
                 {{/if}}
@@ -116,6 +123,7 @@
                 {{#if waterPlate.isDehydrated}}
                 <span class="badge-warning mini" data-tooltip="{{localize "ionrift-respite.restGmPartyDeck.dehydratedTooltip"}}"><i class="fas fa-droplet-slash"></i> {{localize "ionrift-respite.restGmPartyDeck.dehydrated"}}</span>
                 {{/if}}
+                {{/unless}}
             </div>
             {{/if}}
         </div>

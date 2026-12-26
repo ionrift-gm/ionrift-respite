@@ -20,12 +20,19 @@
             {{!-- FOOD column --}}
             <div class="sust-station">
                 <div class="sust-station-head">
-                    <span class="sust-station-label">{{localize "ionrift-respite.sustenanceDiegetic.foodLabel"}}</span>
+                    <span class="sust-station-title">
+                        <span class="sust-station-label">{{localize "ionrift-respite.sustenanceDiegetic.foodLabel"}}</span>
+                        {{#if sustenanceDiegetic.needReason.food}}
+                        <span class="sust-need-reason" data-tooltip="{{sustenanceDiegetic.needReason.tooltip}}">
+                            {{#if sustenanceDiegetic.needReason.img}}<img src="{{sustenanceDiegetic.needReason.img}}" alt="">{{else}}<i class="{{sustenanceDiegetic.needReason.icon}}" aria-hidden="true"></i>{{/if}}
+                        </span>
+                        {{/if}}
+                    </span>
                     <span class="sust-budget{{#if sustenanceDiegetic.food.budget.isDone}} done{{/if}}">{{sustenanceDiegetic.food.budget.text}}</span>
                 </div>
                 <div class="sust-pile{{#unless sustenanceDiegetic.isMultiDay}} night{{/unless}}" aria-label="{{#if sustenanceDiegetic.isMultiDay}}{{localize "ionrift-respite.sustenanceDiegetic.foodForTheWeek"}}{{else}}{{localize "ionrift-respite.sustenanceDiegetic.foodForTheNight"}}{{/if}}">
                     {{#each sustenanceDiegetic.food.slots}}
-                    <span class="sust-portion-well{{#if isSend}} send{{/if}}" data-drop="food" data-slot="{{@index}}">
+                    <span class="sust-portion-well{{#if isSend}} send{{/if}}" data-drop="food" data-slot="{{slotIndex}}">
                         {{#if isEmpty}}
                         <span class="sust-portion{{#if isSend}} send{{/if}}">
                             {{#unless ../sustenanceDiegetic.isMultiDay}}
@@ -33,7 +40,7 @@
                             {{/unless}}
                         </span>
                         {{else}}
-                        <button type="button" class="sust-portion on{{#if isSend}} send{{/if}}{{#if isBuff}} buff{{/if}}{{#if img}} has-img{{else}} no-img{{/if}}" title="{{name}}, {{localize "ionrift-respite.sustenanceDiegetic.dayNumber" day=(concat day "")}}" data-tooltip="{{name}}.{{#if perishable}} {{spoilTooltip}}{{/if}} {{localize "ionrift-respite.sustenanceDiegetic.clickToTakeOffDay"}}" data-action="clearSustenanceFood" data-actor-id="{{../sustenanceDiegetic.actorId}}" data-sust="food" data-slot="{{@index}}">
+                        <button type="button" class="sust-portion on{{#if isSend}} send{{/if}}{{#if isBuff}} buff{{/if}}{{#if img}} has-img{{else}} no-img{{/if}}{{#if isPartFilled}} is-part{{/if}}"{{#if isPartFilled}} style="--fill: {{fillPercent}}%;"{{/if}} title="{{name}}, {{localize "ionrift-respite.sustenanceDiegetic.dayNumber" day=(concat day "")}}" data-tooltip="{{name}}.{{#if need}} {{localize "ionrift-respite.sustenanceDiegetic.rationsPlaced" filled=filled need=need}}{{/if}}{{#if perishable}} {{spoilTooltip}}{{/if}} {{localize "ionrift-respite.sustenanceDiegetic.clickToTakeOffDay"}}" data-action="clearSustenanceFood" data-actor-id="{{../sustenanceDiegetic.actorId}}" data-sust="food" data-slot="{{slotIndex}}">
                             {{#if img}}
                             <img src="{{img}}" alt="{{name}}" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
                             <div class="sust-portion-fallback" style="display:none;">
@@ -46,9 +53,14 @@
                                 <b class="sust-portion-text-fallback">{{name}}</b>
                             </div>
                             {{/if}}
+                            {{#if isPartFilled}}
+                            <span class="sust-portion-level">{{#if img}}<img src="{{img}}" alt="" onerror="this.style.display='none';">{{/if}}</span>
+                            {{/if}}
                             {{#if perishable}}<span class="sust-spoil {{spoilClass}}">{{spoilText}}</span>{{/if}}
                         </button>
                         {{/if}}
+                        {{#each notches}}<span class="sust-portion-notch" style="bottom: {{this}}%;"></span>{{/each}}
+                        {{#if countText}}<b class="sust-portion-count">{{countText}}</b>{{/if}}
                     </span>
                     {{/each}}
                 </div>
@@ -93,7 +105,14 @@
             {{!-- WATER column --}}
             <div class="sust-station">
                 <div class="sust-station-head">
-                    <span class="sust-station-label">{{localize "ionrift-respite.sustenanceDiegetic.waterLabel"}}</span>
+                    <span class="sust-station-title">
+                        <span class="sust-station-label">{{localize "ionrift-respite.sustenanceDiegetic.waterLabel"}}</span>
+                        {{#if sustenanceDiegetic.needReason.water}}
+                        <span class="sust-need-reason" data-tooltip="{{sustenanceDiegetic.needReason.tooltip}}">
+                            {{#if sustenanceDiegetic.needReason.img}}<img src="{{sustenanceDiegetic.needReason.img}}" alt="">{{else}}<i class="{{sustenanceDiegetic.needReason.icon}}" aria-hidden="true"></i>{{/if}}
+                        </span>
+                        {{/if}}
+                    </span>
                     <span class="sust-budget water{{#if sustenanceDiegetic.water.budget.isDone}} done{{/if}}">{{sustenanceDiegetic.water.budget.text}}</span>
                 </div>
                 <div class="sust-vessel{{#if sustenanceDiegetic.isMultiDay}} days{{else}} night{{#if sustenanceDiegetic.water.sendoff.hasBuff}} send{{/if}}{{/if}}" aria-label="{{#if sustenanceDiegetic.isMultiDay}}{{localize "ionrift-respite.sustenanceDiegetic.waterForTheWeek"}}{{else}}{{localize "ionrift-respite.sustenanceDiegetic.waterForTheNight"}}{{/if}}">

@@ -3,7 +3,7 @@ import { ItemClassifier } from "../../services/party/ItemClassifier.js";
 import { ActivityRegistry } from "../../data/downtime/ActivityRegistry.js";
 import { buildSkillCheckSummary } from "../../services/downtime/DowntimeSkillCheck.js";
 import { craftPlanNeedsEscape } from "../../services/downtime/craftPlanEscape.js";
-import { applySustenancePlan, clonePours } from "../../services/meal/phase/SustenanceEditPlan.js";
+import { applySustenancePlan, clonePours, countPintsLeft } from "../../services/meal/phase/SustenanceEditPlan.js";
 import { canGatherInTerrain } from "../../services/travel/settings/TravelSettings.js";
 import { bulletTip, buildSustenanceDiegetic } from "./DowntimeSustenanceBuilder.js";
 
@@ -25,6 +25,7 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
         climateLabel,
         climateTooltip,
         isTraitPill,
+        needReason,
         totalAutoConsumed,
         foodShortfallDays,
         hasStarvationRisk,
@@ -230,6 +231,7 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
 
             const sustenancePlan = app._sustenanceEdits.get(actor.id) ?? null;
             const edited = applySustenancePlan(sustenancePlan, foodDailyPips, waterDailyPips, departureFoodOptions);
+            if (haven === "wilderness") countPintsLeft(departureDrinkOptions, waterOptions, waterDailyPips, selectedDepartureDrinkId);
             foodShortfallDays = edited.foodShort;
             waterShortfallDays = edited.waterShort;
             hasStarvationRisk = haven === "wilderness" && foodShortfallDays > 0;
@@ -592,6 +594,7 @@ export function buildCharacterRollAndStatusContext(app, actor, { haven, isCivili
                     climateLabel,
                     climateTooltip,
                     isTraitPill,
+                    needReason,
                     waterNeedPerDay: wpd ?? 2,
                     mealsLocked,
                     canUnlock: isOwner || app._isGM

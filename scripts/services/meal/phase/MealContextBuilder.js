@@ -6,6 +6,7 @@
 import { ItemClassifier } from "../../party/ItemClassifier.js";
 import { MODULE_ID, MEAL_DEFAULTS } from "../inventory/MealConstants.js";
 import { buildFoodOptions, buildWaterOptions, buildAdvisories } from "./MealOptionBuilder.js";
+import { buildMealNeedReason } from "./MealNeedReason.js";
 
 /**
  * Compute total per-actor food and water needs per day taking into account:
@@ -13,7 +14,9 @@ import { buildFoodOptions, buildWaterOptions, buildAdvisories } from "./MealOpti
  * - Actor flags (foodMultiplier, waterMultiplier, foodModifier, waterModifier, foodPerDay, waterPerDay)
  * - Essence actor requirements
  * - Sustenance ceiling caps (maxWaterPerDay, maxFoodPerDay)
- * - Module hook `ionrift-respite.getActorMealNeeds`
+ * - Module hook `ionrift-respite.getActorMealNeeds`. Listeners change the needs in place and
+ *   should stay within the `maxFoodPerDay` and `maxWaterPerDay` they are given. They can push
+ *   `{ label, text, img }` onto `reasons`; players see it, so it must not reveal GM secrets.
  *
  * @param {Object} actor - Foundry Actor instance
  * @param {Object} rules - Effective rules merged with terrain overrides
@@ -91,7 +94,10 @@ export function getActorMealNeeds(actor, rules = {}) {
         waterMultiplier: waterMult,
         foodModifier: foodMod,
         waterModifier: waterMod,
-        isModified
+        maxFoodPerDay: maxFoodCap,
+        maxWaterPerDay: maxWaterCap,
+        isModified,
+        reasons: []
     };
 
     if (typeof Hooks !== "undefined" && Hooks.callAll) {
@@ -113,7 +119,8 @@ export function actorMealSlots(actor, rules) {
         foodPerDay: needs.foodPerDay,
         waterPerDay: needs.waterPerDay,
         needsEssence: needs.needsEssence,
-        isModified: needs.isModified
+        isModified: needs.isModified,
+        needReason: buildMealNeedReason(needs, rules)
     };
 }
 
@@ -367,6 +374,7 @@ export function buildMealContext(characterIds, terrainTag, terrainMealRules = {}
             hasFood: foodOptions.length > 0,
             hasWater: waterOptions.length > 0,
             needsEssence: actorSlots.needsEssence,
+            needReason: actorSlots.needReason,
             essenceRequired: actorSlots.needsEssence ? fpd : 0,
             advisories,
             foodSlots,

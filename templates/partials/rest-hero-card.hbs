@@ -27,42 +27,7 @@
             {{!-- Header slot: Gritty Bivouac sustenance chips --}}
             {{#if hasSustenanceSlot}}
             <div class="bivouac-sustenance-slot rest-header-slot">
-                {{#if isChefFed}}
-                <button type="button" class="sustenance-chip chef" data-action="swapPlateFood" data-actor-id="{{id}}"
-                    {{#unless canInteract}}disabled{{/unless}} data-tooltip="{{localize "ionrift-respite.restHeroCard.chefMealTooltip"}}">
-                    <i class="fas fa-utensils"></i> {{{localize "ionrift-respite.restHeroCard.chefsMeal"}}}
-                </button>
-                {{else if isOutlanderShielded}}
-                <span class="sustenance-chip shielded" data-tooltip="{{#if foragerName}}{{{localize "ionrift-respite.restHeroCard.outlanderForagerTooltip" name=foragerName}}}{{else}}{{localize "ionrift-respite.restHeroCard.outlanderDefaultTooltip"}}{{/if}}">
-                    <i class="fas fa-leaf"></i> {{localize "ionrift-respite.restHeroCard.wildForage"}}
-                </span>
-                {{else if platedItem}}
-                <button type="button" class="sustenance-chip food" data-action="swapPlateFood" data-actor-id="{{id}}"
-                    {{#unless canInteract}}disabled{{/unless}} data-tooltip="{{localize "ionrift-respite.restHeroCard.personalProvisionsTooltip" name=platedItem.name}}">
-                    <i class="fas fa-drumstick-bite"></i> {{platedItem.name}}
-                </button>
-                {{else}}
-                <button type="button" class="sustenance-chip starving" data-action="swapPlateFood" data-actor-id="{{id}}"
-                    {{#unless canInteract}}disabled{{/unless}} data-tooltip="{{localize "ionrift-respite.restHeroCard.starvingTooltip"}}">
-                    <i class="fas fa-triangle-exclamation"></i> {{localize "ionrift-respite.restHeroCard.starving"}}
-                </button>
-                {{/if}}
-
-                {{#if waterPlate.isShielded}}
-                <span class="sustenance-chip water-shielded" data-tooltip="{{waterPlate.tooltip}}">
-                    <i class="fas fa-droplet"></i> {{localize "ionrift-respite.restHeroCard.freshWater"}}
-                </span>
-                {{else if waterPlate.isDehydrated}}
-                <button type="button" class="sustenance-chip dehydrated" data-action="swapPlateWater" data-actor-id="{{id}}"
-                    {{#unless waterPlate.canInteract}}disabled{{/unless}} data-tooltip="{{waterPlate.tooltip}}">
-                    <i class="fas fa-droplet-slash"></i> {{localize "ionrift-respite.restHeroCard.dehydrated"}}
-                </button>
-                {{else if waterPlate}}
-                <button type="button" class="sustenance-chip water" data-action="swapPlateWater" data-actor-id="{{id}}"
-                    {{#unless waterPlate.canInteract}}disabled{{/unless}} data-tooltip="{{waterPlate.tooltip}}">
-                    <i class="fas fa-droplet"></i> {{waterPlate.label}}
-                </button>
-                {{/if}}
+                {{> sustenanceChips}}
             </div>
             {{/if}}
 

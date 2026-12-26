@@ -1039,6 +1039,16 @@
     color: #ffffff;
 }
 
+.sustenance-chip-amount {
+    font-weight: 700;
+}
+.sustenance-chip.is-short {
+    border-color: rgba(239, 68, 68, 0.6);
+}
+.sustenance-chip.is-short .sustenance-chip-amount {
+    color: #fca5a5;
+}
+
 .sustenance-chip.water {
     background: rgba(14, 116, 144, 0.25);
     border-color: rgba(6, 182, 212, 0.45);
@@ -4158,6 +4168,16 @@
     height: 6px;
 }
 
+.gm-card-sustenance-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+.gm-card-sustenance-row .sustenance-chip {
+    max-width: 100%;
+}
+
 .gm-card-hd-section {
     display: flex;
     align-items: center;
@@ -4400,6 +4420,81 @@
     align-self: stretch;
     display: flex;
     align-items: flex-end;
+}
+.sust-portion-well {
+    position: relative;
+}
+.sust-portion-count {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #fef3c7;
+    background: rgba(0, 0, 0, 0.72);
+    pointer-events: none;
+}
+.sust-station-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+.sust-need-reason {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    border-radius: 4px;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    background: rgba(127, 29, 29, 0.35);
+    color: #fca5a5;
+    font-size: 10px;
+    overflow: hidden;
+    cursor: help;
+}
+.sust-need-reason img {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+}
+/* One ration's share of the slot, drawn like the half mark on the water glass. */
+.sust-portion-notch {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    height: 0;
+    border-top: 1px dashed rgba(255, 255, 255, 0.45);
+    pointer-events: none;
+    z-index: 1;
+}
+/* Part filled: colour rises to the fill line, the rest of the food stays grey. */
+.sust-pile .sust-portion-well .sust-portion.on.is-part {
+    position: relative;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px dashed rgba(251, 191, 36, 0.4) !important;
+    box-shadow: none;
+}
+.sust-portion.on.is-part > img,
+.sust-portion.on.is-part > .sust-portion-fallback {
+    filter: grayscale(1) brightness(0.4);
+}
+.sust-portion-level {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    clip-path: inset(calc(100% - var(--fill, 100%)) 0 0 0);
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.75) 0%, rgba(180, 83, 9, 0.8) 60%, rgba(120, 53, 15, 0.85) 100%);
+    pointer-events: none;
 }
 .sust-portion-well .sust-portion {
     flex: none;

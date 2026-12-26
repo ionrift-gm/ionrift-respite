@@ -11,6 +11,7 @@ import { MEAL_DEFAULTS } from "../../services/meal/inventory/MealConstants.js";
 import { getItemAvailableUnits } from "../../services/meal/inventory/MealInventoryHelpers.js";
 import { buildWaterOptions } from "../../services/meal/phase/MealOptionBuilder.js";
 import { SustenanceAlertBuilder } from "../../services/meal/phase/SustenanceAlertBuilder.js";
+import { buildMealNeedReason } from "../../services/meal/phase/MealNeedReason.js";
 import { bulletTip } from "./DowntimeSustenanceBuilder.js";
 
 export function buildCharacterSustenanceData(app, actor, {
@@ -87,6 +88,7 @@ export function buildCharacterSustenanceData(app, actor, {
             const climateLabel = alertData.label;
             const climateTooltip = alertData.tooltip;
             const isTraitPill = alertData.isTraitPill;
+            const needReason = haven === "civilized" ? null : buildMealNeedReason(mealNeeds, terrainMealRules);
 
             // Plain food items (auto-consumed for routine sustenance)
             const plainFoodItems = (actor.items ?? []).filter(i => {
@@ -655,6 +657,7 @@ export function buildCharacterSustenanceData(app, actor, {
                                 name: itemName,
                                 itemId: primary.id ?? null,
                                 units: primary.take ?? fpd,
+                                need: fpd,
                                 editable: !primary.isHarvest && !!primary.id,
                                 icon: "fas fa-bread-slice",
                                 isDeparture: true,
@@ -673,6 +676,7 @@ export function buildCharacterSustenanceData(app, actor, {
                             foodDailyPips.push({
                                 day: d,
                                 isFed: false,
+                                need: fpd,
                                 img: null,
                                 name: game.i18n.localize("ionrift-respite.downtimeLedger.starvation"),
                                 editable: true,
@@ -774,6 +778,7 @@ export function buildCharacterSustenanceData(app, actor, {
                                 name: itemName,
                                 itemId: primary.id ?? null,
                                 units: primary.take ?? fpd,
+                                need: fpd,
                                 editable: !primary.isHarvest && !!primary.id,
                                 icon: "fas fa-bread-slice",
                                 isDeparture: false,
@@ -792,6 +797,7 @@ export function buildCharacterSustenanceData(app, actor, {
                             foodDailyPips.push({
                                 day: d,
                                 isFed: false,
+                                need: fpd,
                                 img: null,
                                 name: game.i18n.localize("ionrift-respite.downtimeLedger.starvation"),
                                 editable: true,
@@ -822,6 +828,7 @@ export function buildCharacterSustenanceData(app, actor, {
         climateLabel,
         climateTooltip,
         isTraitPill,
+        needReason,
         rawSchedule,
         charHarvestedRolled,
         totalAutoConsumed,

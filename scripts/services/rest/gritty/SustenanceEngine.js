@@ -4,6 +4,8 @@ import { consumeItem } from "../../meal/inventory/MealItemConsumer.js";
 import { getItemAvailableUnits } from "../../meal/inventory/MealInventoryHelpers.js";
 import { scanEligibleChefs } from "../../meal/buffs/ChefFeat.js";
 import { getActorMealNeeds } from "../../meal/phase/MealContextBuilder.js";
+import { buildMealNeedReason } from "../../meal/phase/MealNeedReason.js";
+import { buildWaterOptions } from "../../meal/phase/MealOptionBuilder.js";
 import { dehydrationOutcome } from "../../meal/phase/DehydrationCheck.js";
 import { TerrainRegistry } from "../../events/resolve/TerrainRegistry.js";
 
@@ -98,12 +100,14 @@ export class SustenanceEngine {
      * (Items with active buffs, Chef treats, or magical properties are PROTECTED and ignored)
      *
      * @param {Actor} actor
+     * @param {Set<string>} [exclude] Item ids already set aside
      * @returns {{ item: Item|null, isProtected: boolean, isStarving: boolean }}
      */
-    static getProtectedShelfCandidate(actor) {
+    static getProtectedShelfCandidate(actor, exclude = new Set()) {
         if (!actor?.items) return { item: null, isProtected: false, isStarving: true };
 
         const items = actor.items.filter(i => {
+            if (exclude.has(i.id)) return false;
             if (!ItemClassifier.isFood(i, actor)) return false;
             if (ItemClassifier.isSpoiled(i)) return false;
 
@@ -151,6 +155,75 @@ export class SustenanceEngine {
         return { item: items[0], isProtected: false, isStarving: false };
     }
 
+    /** One night's food and water for this actor, terrain and traits included. */
+    static getBivouacNeeds(actor, terrainTag = null) {
+        const mealRules = TerrainRegistry.getDefaults(terrainTag)?.mealRules ?? {};
+        const needs = getActorMealNeeds(actor, mealRules);
+        return { food: needs.foodPerDay, water: needs.waterPerDay, reason: buildMealNeedReason(needs, mealRules) };
+    }
+
+    /**
+     * Which food covers one night: the chosen item first, then the protected shelf order.
+     * The Bivouac card shows this plan and the rest consumes it.
+     *
+     * @param {Actor} actor
+     * @param {number} need Rations required
+     * @param {string|null} [selectedItemId]
+     * @returns {{ item: Item|null, draws: Array<{ item: Item, take: number }>, covered: number }}
+     */
+    static planBivouacFood(actor, need, selectedItemId = null) {
+        const draws = [];
+        const tried = new Set();
+        let covered = 0;
+        let item = selectedItemId ? (actor?.items?.get?.(selectedItemId) ?? null) : null;
+        item ??= this.getProtectedShelfCandidate(actor).item;
+        while (item && covered < need) {
+            tried.add(item.id);
+            const take = Math.min(getItemAvailableUnits(item), need - covered);
+            if (take > 0) draws.push({ item, take });
+            covered += take;
+            item = this.getProtectedShelfCandidate(actor, tried).item;
+        }
+        return { item: draws[0]?.item ?? null, draws, covered };
+    }
+
+    /**
+     * Which drinks cover one night: the chosen or default source first, then any other carried water.
+     *
+     * @param {Actor} actor
+     * @param {number} need Pints required
+     * @param {string|null} [selectedItemId]
+     * @returns {{ item: Item|null, draws: Array<{ item: Item, take: number }>, covered: number }}
+     */
+    static planBivouacWater(actor, need, selectedItemId = null) {
+        const first = (selectedItemId ? actor?.items?.get?.(selectedItemId) : null) ?? this.getCandidateWater(actor);
+        if (!first) return { item: null, draws: [], covered: 0 };
+        const options = buildWaterOptions(actor);
+        const pintsIn = (item) => options.find(o => o.itemId === item.id)?.totalPints ?? 0;
+        // A vessel that holds its pints as separate items is drunk through those items.
+        // With nothing inside it is empty and covers no water.
+        const isOwnSource = options.some(o => o.itemId === first.id);
+        const others = options
+            .filter(o => o.itemId && o.itemId !== first.id)
+            .map(o => actor.items?.get?.(o.itemId))
+            .filter(Boolean);
+        const draws = [];
+        let covered = 0;
+        for (const item of (isOwnSource || !others.length ? [first, ...others] : others)) {
+            if (covered >= need) break;
+            const take = Math.min(pintsIn(item), need - covered);
+            if (take > 0) draws.push({ item, take });
+            covered += take;
+        }
+        return { item: covered > 0 ? first : null, draws, covered };
+    }
+
+    static async _consumeDraws(actor, draws) {
+        let consumed = 0;
+        for (const { item, take } of draws) consumed += await consumeItem(actor, item.id, take);
+        return consumed;
+    }
+
     /**
      * Resolves single-day sustenance consumption for an actor during a Bivouac overnight rest.
      * Updates restsSinceFood tracking flag honestly.
@@ -160,13 +233,14 @@ export class SustenanceEngine {
      * @param {boolean} [options.isChefFed=false]
      * @param {boolean} [options.isOutlanderShielded=false]
      * @param {string} [options.selectedItemId=null]
-     * @param {Actor} [options.sharedProviderActor=null]
-     * @param {string} [options.sharedItemId=null]
+     * @param {boolean} [options.isFasting=false] The player chose to eat nothing
+     * @param {string} [options.terrainTag]
      * @returns {Promise<{
      *   ate: boolean,
      *   source: "outlander"|"chef"|"inventory"|"none",
      *   itemName: string,
      *   rationsDeducted: number,
+     *   rationsNeeded: number,
      *   starving: boolean,
      *   restsSinceFood: number
      * }>}
@@ -174,10 +248,12 @@ export class SustenanceEngine {
     static async resolveBivouacActorMeal(actor, {
         isChefFed = false,
         isOutlanderShielded = false,
-        selectedItemId = null
+        selectedItemId = null,
+        isFasting = false,
+        terrainTag = null
     } = {}) {
         if (!actor) {
-            return { ate: false, source: "none", itemName: "", rationsDeducted: 0, starving: true, restsSinceFood: 1 };
+            return { ate: false, source: "none", itemName: "", rationsDeducted: 0, rationsNeeded: 1, starving: true, restsSinceFood: 1 };
         }
 
         // Outlander shield overrides
@@ -188,6 +264,7 @@ export class SustenanceEngine {
                 source: "outlander",
                 itemName: "Foraged Provisions",
                 rationsDeducted: 0,
+                rationsNeeded: 0,
                 starving: false,
                 restsSinceFood: 0
             };
@@ -203,45 +280,54 @@ export class SustenanceEngine {
                 source: "chef",
                 itemName: "Chef's Replenishing Meal",
                 rationsDeducted: 0,
+                rationsNeeded: 0,
+                starving: false,
+                restsSinceFood: 0
+            };
+        }
+
+        const needed = this.getBivouacNeeds(actor, terrainTag).food;
+        if (needed <= 0) {
+            await actor.setFlag(MODULE_ID, "restsSinceFood", 0);
+            return {
+                ate: false,
+                source: "none",
+                itemName: "",
+                rationsDeducted: 0,
+                rationsNeeded: 0,
                 starving: false,
                 restsSinceFood: 0
             };
         }
 
         // Personal inventory consumption
-        let candidateItem = null;
-        if (selectedItemId) {
-            candidateItem = actor.items?.get(selectedItemId) ?? null;
-        } else {
-            const shelf = this.getProtectedShelfCandidate(actor);
-            candidateItem = shelf.item;
+        const plan = isFasting ? { item: null, draws: [] } : this.planBivouacFood(actor, needed, selectedItemId);
+        const itemName = plan.item?.name ?? "";
+        const consumed = await this._consumeDraws(actor, plan.draws);
+        if (consumed >= needed) {
+            await actor.setFlag(MODULE_ID, "restsSinceFood", 0);
+            return {
+                ate: true,
+                source: "inventory",
+                itemName,
+                rationsDeducted: consumed,
+                rationsNeeded: needed,
+                starving: false,
+                restsSinceFood: 0
+            };
         }
 
-        if (candidateItem) {
-            const consumed = await consumeItem(actor, candidateItem.id, 1);
-            if (consumed > 0) {
-                await actor.setFlag(MODULE_ID, "restsSinceFood", 0);
-                return {
-                    ate: true,
-                    source: "inventory",
-                    itemName: candidateItem.name,
-                    rationsDeducted: consumed,
-                    starving: false,
-                    restsSinceFood: 0
-                };
-            }
-        }
-
-        // Starvation: no food available or selected
+        // Too little food still counts as a day short, as it does in the Meal phase
         const currentRests = Number(actor.getFlag(MODULE_ID, "restsSinceFood") ?? 0);
         const newRests = currentRests + 1;
         await actor.setFlag(MODULE_ID, "restsSinceFood", newRests);
 
         return {
-            ate: false,
-            source: "none",
-            itemName: "",
-            rationsDeducted: 0,
+            ate: consumed > 0,
+            source: consumed > 0 ? "inventory" : "none",
+            itemName,
+            rationsDeducted: consumed,
+            rationsNeeded: needed,
             starving: true,
             restsSinceFood: newRests
         };
@@ -285,6 +371,7 @@ export class SustenanceEngine {
      * @param {object} [options]
      * @param {boolean} [options.isOutlanderShielded=false]
      * @param {string} [options.selectedItemId=null]
+     * @param {boolean} [options.isThirsting=false] The player chose to drink nothing
      * @param {string} [options.terrainTag]
      * @returns {Promise<{
      *   drank: boolean,
@@ -300,6 +387,7 @@ export class SustenanceEngine {
     static async resolveBivouacActorWater(actor, {
         isOutlanderShielded = false,
         selectedItemId = null,
+        isThirsting = false,
         terrainTag = null
     } = {}) {
         const clear = {
@@ -324,8 +412,7 @@ export class SustenanceEngine {
             };
         }
 
-        const mealRules = TerrainRegistry.getDefaults(terrainTag)?.mealRules ?? {};
-        const needed = getActorMealNeeds(actor, mealRules).waterPerDay;
+        const needed = this.getBivouacNeeds(actor, terrainTag).water;
         if (needed <= 0) {
             await actor.setFlag(MODULE_ID, "restsSinceWater", 0);
             return {
@@ -340,17 +427,9 @@ export class SustenanceEngine {
         }
 
         // Personal water consumption. One pint does not clear a gallon.
-        let candidateItem = null;
-        if (selectedItemId) {
-            candidateItem = actor.items?.get(selectedItemId) ?? null;
-        } else {
-            candidateItem = this.getCandidateWater(actor);
-        }
-
-        let consumed = 0;
-        if (candidateItem && needed > 0) {
-            consumed = await consumeItem(actor, candidateItem.id, needed);
-        }
+        const plan = isThirsting ? { item: null, draws: [] } : this.planBivouacWater(actor, needed, selectedItemId);
+        const itemName = plan.item?.name ?? "";
+        const consumed = await this._consumeDraws(actor, plan.draws);
 
         const band = dehydrationOutcome(consumed, needed);
         if (!band.dehydrationAutoFail && band.dehydrationSaveDC === 0) {
@@ -358,7 +437,7 @@ export class SustenanceEngine {
             return {
                 drank: true,
                 source: consumed > 0 ? "inventory" : "none",
-                itemName: candidateItem?.name ?? "",
+                itemName,
                 unitsDeducted: consumed,
                 dehydrated: false,
                 restsSinceWater: 0,
@@ -373,7 +452,7 @@ export class SustenanceEngine {
         return {
             drank: consumed > 0,
             source: consumed > 0 ? "inventory" : "none",
-            itemName: candidateItem?.name ?? "",
+            itemName,
             unitsDeducted: consumed,
             dehydrated: true,
             restsSinceWater: newRests,

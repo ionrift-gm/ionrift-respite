@@ -363,6 +363,7 @@ Hooks.once("init", async () => {
     _registerPartial("encounter-threshold.hbs", "encounterThreshold");
     _registerPartial("meal-body.hbs", "mealBody");
     _registerPartial("campfire-drag-handle.hbs", "campfireDragHandle");
+    _registerPartial("sustenance-chips.hbs", "sustenanceChips");
     _registerPartial("rest-hero-card.hbs", "restHeroCard");
     _registerPartial("rest-dock.hbs", "restDock");
     _registerPartial("dawn-exhaustion-stage.hbs", "dawnExhaustionStage");
