@@ -57,6 +57,10 @@ export class EconomySinkBridge {
         };
     }
 
+    static hasPaidCurioLodging(actor) {
+        return Boolean(actor?.flags?.["ionrift-curio"]?.hospitality?.lodgingGrade);
+    }
+
     static async chargeInnLodging({
         tavernGrade = "tavern_modest",
         actors = null,
@@ -70,24 +74,42 @@ export class EconomySinkBridge {
         const label = INN_LODGING_LABELS[tavernGrade] ?? INN_LODGING_LABELS.tavern_modest;
         const api = this._getEconomyApi();
 
+        const resolvedActors = Array.isArray(actors) && actors.length > 0
+            ? actors
+            : Array.from(globalThis.game?.actors ?? []).filter((a) => a?.hasPlayerOwner && a?.type === "character");
+        const unpaidActors = resolvedActors.filter((a) => !this.hasPaidCurioLodging(a));
+        const alreadyPaid = resolvedActors.filter((a) => this.hasPaidCurioLodging(a));
+
+        if (unpaidActors.length === 0 && alreadyPaid.length > 0) {
+            return {
+                ok: true,
+                label,
+                cost: { gp: 0, formatted: "0 gp" },
+                paid: [],
+                unpaid: [],
+                skippedPaid: alreadyPaid.map((a) => ({ actorId: a.id, name: a.name }))
+            };
+        }
+
         if (typeof api?.chargeService === "function") {
-            return api.chargeService({
+            const res = await api.chargeService({
                 category: "lodging",
                 baseGp,
                 label,
                 targetMode,
-                actors,
+                actors: unpaidActors,
                 deduct: true,
                 postChat
             });
+            return {
+                ...res,
+                skippedPaid: alreadyPaid.map((a) => ({ actorId: a.id, name: a.name }))
+            };
         }
 
         const adapter = globalThis.game?.ionrift?.respite?.adapter;
-        const party = Array.isArray(actors) && actors.length > 0
-            ? actors
-            : Array.from(globalThis.game?.actors ?? []).filter((a) => a?.hasPlayerOwner && a?.type === "character");
         const paid = [];
-        for (const actor of party) {
+        for (const actor of unpaidActors) {
             if (adapter?.deductCurrency) {
                 await adapter.deductCurrency(actor, baseGp);
             } else if (typeof actor.update === "function") {
@@ -96,6 +118,13 @@ export class EconomySinkBridge {
             }
             paid.push({ actorId: actor.id, name: actor.name, gp: baseGp, formatted: `${baseGp} gp` });
         }
-        return { ok: true, label, cost: { gp: baseGp, formatted: `${baseGp} gp` }, paid, unpaid: [] };
+        return {
+            ok: true,
+            label,
+            cost: { gp: baseGp, formatted: `${baseGp} gp` },
+            paid,
+            unpaid: [],
+            skippedPaid: alreadyPaid.map((a) => ({ actorId: a.id, name: a.name }))
+        };
     }
 }

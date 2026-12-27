@@ -16,6 +16,28 @@ import { MODULE_ID } from "../../../data/moduleId.js";
 const PROFESSION_PATH = "plugins/profession.mjs";
 const PROFESSION_PATH_RE = /^plugins\/profession\.mjs$/;
 const REQUIRED_KEYS = ["id", "label"];
+const ABSOLUTE_SCHEME_RE = /^(?:https?|file|blob|data):/i;
+
+/**
+ * Normalizes a resolved overlay plugin path into a URL safe for dynamic import().
+ * Preserves http(s):, file:, blob:, and data: URLs verbatim; otherwise strips
+ * leading slashes, applies foundry.utils.getRoute when available, and ensures
+ * a leading slash for root-relative browser imports.
+ * @param {string} resolvedPath
+ * @returns {string}
+ */
+export function toModuleImportUrl(resolvedPath) {
+    const raw = String(resolvedPath ?? "").trim();
+    if (!raw) return "";
+    if (ABSOLUTE_SCHEME_RE.test(raw)) return raw;
+    const clean = raw.replace(/^\/+/, "");
+    const getRoute = globalThis.foundry?.utils?.getRoute;
+    const routed = typeof getRoute === "function"
+        ? String(getRoute(clean) ?? clean)
+        : `/${clean}`;
+    if (ABSOLUTE_SCHEME_RE.test(routed)) return routed;
+    return routed.startsWith("/") ? routed : `/${routed}`;
+}
 
 export class OverlayProfessionPluginLoader {
 
@@ -66,9 +88,10 @@ export class OverlayProfessionPluginLoader {
 
         const platform = game.ionrift?.library?.platform;
         const rawPath = `ionrift-data/overlays/${MODULE_ID}/${sublayer}/${PROFESSION_PATH}`;
-        const importPath = platform
+        const resolvedPath = platform
             ? await platform.resolveAssetUrl(rawPath)
-            : `/${rawPath}`;
+            : rawPath;
+        const importPath = toModuleImportUrl(resolvedPath);
         try {
             const mod = await import(importPath);
             const plugin = mod.default ?? mod.profession ?? mod;

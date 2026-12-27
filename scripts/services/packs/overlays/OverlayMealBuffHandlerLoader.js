@@ -12,6 +12,9 @@ import {
     unregisterMealBuffHandlersForOverlay
 } from "../../meal/buffs/MealBuffHandlerRegistry.js";
 import { MODULE_ID } from "../../../data/moduleId.js";
+import { toModuleImportUrl } from "./OverlayProfessionPluginLoader.js";
+
+export { toModuleImportUrl };
 
 const HANDLER_PATH_RE = /^plugins\/meal-buffs\/handlers\/([^/]+)\.mjs$/;
 const REQUIRED_KEYS = ["id", "label", "resolve"];
@@ -68,11 +71,12 @@ export class OverlayMealBuffHandlerLoader {
         const platform = game.ionrift?.library?.platform;
         for (const handlerName of handlerNames) {
             const rawPath = `ionrift-data/overlays/${MODULE_ID}/${sublayer}/plugins/meal-buffs/handlers/${handlerName}.mjs`;
-            let importPath = `/${rawPath}`;
+            let importPath = toModuleImportUrl(rawPath);
             try {
-                importPath = platform
+                const resolvedPath = platform
                     ? await platform.resolveAssetUrl(rawPath)
-                    : `/${rawPath}`;
+                    : rawPath;
+                importPath = toModuleImportUrl(resolvedPath);
                 const mod = await import(importPath);
                 const handler = mod.default ?? mod.handler ?? mod;
 
