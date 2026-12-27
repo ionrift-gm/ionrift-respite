@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.5.5] - 2026-12-27
+
+### Fixed
+- Camp and downtime rests now display and deduct each terrain's actual daily food and water requirements.
+- Custom terrains now use normal daily water consumption instead of harsh-terrain multipliers by default.
+- Profession and meal buff overlay packs now load reliably on Foundry servers running behind a URL route prefix.
+- Served feasts and single-portion meals on D&D 5e now remove cleanly from inventory when consumed.
+- Saving custom recipes no longer overwrites rapid follow-up edits.
+
 ## [4.5.4] - 2026-12-20
 
 ### Added
