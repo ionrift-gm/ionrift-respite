@@ -59,7 +59,9 @@ export async function consumeItem(actor, itemId, amount = 1, { wholeUnit = false
 
     const uses = getEffectiveItemUses(item);
     const qty = item.system?.quantity ?? 1;
-    const keepEmptyVessel = ItemClassifier.isReusableWaterVessel(item) || item.system?.uses?.autoDestroy === false;
+    const hasNativeCharges = Boolean(uses && !uses.isFlagBacked && uses.max > 0);
+    const keepEmptyVessel = ItemClassifier.isReusableWaterVessel(item)
+        || (hasNativeCharges && item.system?.uses?.autoDestroy === false);
     let consumed = 0;
 
     if (wholeUnit) {

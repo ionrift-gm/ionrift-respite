@@ -65,6 +65,7 @@ export class RecipeEditorApp extends foundry.applications.api.ApplicationV2 {
     #selectedIndex = 0;
     #draft = null;
     #flashSavedIndex = null;
+    #isSaving = false;
     /** @type {Set<number>} Ingredient row indices with Alternates open. */
     #ingredientAdvancedOpen = new Set();
 
@@ -116,6 +117,10 @@ export class RecipeEditorApp extends foundry.applications.api.ApplicationV2 {
     async _renderHTML(context) {
         const el = document.createElement("div");
         el.classList.add("respite-recipe-editor");
+        el.dataset.selectedIndex = String(context.selectedIndex);
+        el.dataset.isNewDraft = context.isNewDraft ? "true" : "false";
+        el.dataset.recipeId = String(context.draft?.id ?? "");
+        el.dataset.saving = this.#isSaving ? "true" : "false";
         el.innerHTML = this._buildMarkup(context);
         this._wireEvents(el);
         return el;
@@ -638,63 +643,81 @@ export class RecipeEditorApp extends foundry.applications.api.ApplicationV2 {
     }
 
     async _saveRecipe(root) {
-        let draft = this._readFormDraft(root);
-        const stored = foundry.utils.deepClone(game.settings.get(MODULE_ID, "customRecipes") ?? {});
-        const list = Array.isArray(stored[this.#professionId]) ? stored[this.#professionId] : [];
-        const isUpdate = this.#selectedIndex >= 0 && this.#selectedIndex < list.length;
+        if (this.#isSaving) return;
+        this.#isSaving = true;
+        const liveEditor = this.element?.querySelector?.(".respite-recipe-editor") ?? root;
+        if (liveEditor?.dataset) liveEditor.dataset.saving = "true";
+        const saveBtn = (this.element ?? root)?.querySelector?.("[data-action=\"saveRecipe\"]");
+        if (saveBtn) saveBtn.disabled = true;
 
-        this._ensureRecipeId(draft, list, isUpdate);
-
-        const { valid, errors } = validateCustomRecipe(draft, this.#professionId);
-        if (!valid) {
-            ui.notifications.error(errors.join(" "));
-            return;
-        }
-
-        const overwriteMessages = describeRecipeSaveOverwrite(
-            this.#professionId,
-            draft,
-            list,
-            { isUpdate, selectedIndex: this.#selectedIndex }
-        );
-        if (overwriteMessages.length) {
-            const confirmed = await this._confirmRecipeOverwrite(overwriteMessages);
-            if (!confirmed) return;
-        }
-
+        let rendered = false;
         try {
-            draft = await syncRecipeOutputsToCompendium(this.#professionId, draft);
-        } catch (err) {
-            const detail = formatSyncError(err);
-            console.error(`${MODULE_ID} | RecipeEditorApp sync outputs`, detail, err);
-            ui.notifications.error(game.i18n.format("ionrift-respite.recipeEditor.syncOutputError", { detail }));
-            return;
-        }
+            let draft = this._readFormDraft(root);
+            const stored = foundry.utils.deepClone(game.settings.get(MODULE_ID, "customRecipes") ?? {});
+            const list = Array.isArray(stored[this.#professionId]) ? stored[this.#professionId] : [];
+            const isUpdate = this.#selectedIndex >= 0 && this.#selectedIndex < list.length;
 
-        let savedIndex;
-        if (isUpdate) {
-            list[this.#selectedIndex] = draft;
-            savedIndex = this.#selectedIndex;
-        } else {
-            if (list.length >= CUSTOM_RECIPE_MAX_PER_PROFESSION) {
-                ui.notifications.warn(game.i18n.format("ionrift-respite.recipeEditor.maxRecipesWarn", { max: CUSTOM_RECIPE_MAX_PER_PROFESSION }));
+            this._ensureRecipeId(draft, list, isUpdate);
+
+            const { valid, errors } = validateCustomRecipe(draft, this.#professionId);
+            if (!valid) {
+                ui.notifications.error(errors.join(" "));
                 return;
             }
-            list.push(draft);
-            savedIndex = list.length - 1;
+
+            const overwriteMessages = describeRecipeSaveOverwrite(
+                this.#professionId,
+                draft,
+                list,
+                { isUpdate, selectedIndex: this.#selectedIndex }
+            );
+            if (overwriteMessages.length) {
+                const confirmed = await this._confirmRecipeOverwrite(overwriteMessages);
+                if (!confirmed) return;
+            }
+
+            try {
+                draft = await syncRecipeOutputsToCompendium(this.#professionId, draft);
+            } catch (err) {
+                const detail = formatSyncError(err);
+                console.error(`${MODULE_ID} | RecipeEditorApp sync outputs`, detail, err);
+                ui.notifications.error(game.i18n.format("ionrift-respite.recipeEditor.syncOutputError", { detail }));
+                return;
+            }
+
+            let savedIndex;
+            if (isUpdate) {
+                list[this.#selectedIndex] = draft;
+                savedIndex = this.#selectedIndex;
+            } else {
+                if (list.length >= CUSTOM_RECIPE_MAX_PER_PROFESSION) {
+                    ui.notifications.warn(game.i18n.format("ionrift-respite.recipeEditor.maxRecipesWarn", { max: CUSTOM_RECIPE_MAX_PER_PROFESSION }));
+                    return;
+                }
+                list.push(draft);
+                savedIndex = list.length - 1;
+            }
+
+            stored[this.#professionId] = list;
+            await game.settings.set(MODULE_ID, "customRecipes", sanitizeCustomRecipes(stored));
+            applyCustomRecipesToLiveEngines({ render: true });
+
+            this.#flashSavedIndex = savedIndex;
+            this.#selectedIndex = savedIndex;
+            this.#draft = null;
+            ui.notifications.info(game.i18n.format("ionrift-respite.recipeEditor.savedNotification", { name: draft.name, output: draft.output?.name ?? draft.name }));
+            this.#isSaving = false;
+            await this.render();
+            rendered = true;
+            this.#flashSavedIndex = null;
+            this._flashSavedListItem(savedIndex);
+        } finally {
+            this.#isSaving = false;
+            if (!rendered) {
+                if (liveEditor?.dataset) liveEditor.dataset.saving = "false";
+                if (saveBtn) saveBtn.disabled = false;
+            }
         }
-
-        stored[this.#professionId] = list;
-        await game.settings.set(MODULE_ID, "customRecipes", sanitizeCustomRecipes(stored));
-        applyCustomRecipesToLiveEngines({ render: true });
-
-        this.#flashSavedIndex = savedIndex;
-        this.#selectedIndex = savedIndex;
-        this.#draft = null;
-        ui.notifications.info(game.i18n.format("ionrift-respite.recipeEditor.savedNotification", { name: draft.name, output: draft.output?.name ?? draft.name }));
-        await this.render();
-        this.#flashSavedIndex = null;
-        this._flashSavedListItem(savedIndex);
     }
 
     /**
