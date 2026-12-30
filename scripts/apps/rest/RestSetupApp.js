@@ -441,6 +441,13 @@ export class RestSetupApp extends HandlebarsApplicationMixin(ApplicationV2) {
                     .map(a => a.id)
             );
         } else {
+            const requestedTerrain = options?.terrain ?? options?.terrainTag ?? null;
+            if (typeof requestedTerrain === "string" && requestedTerrain.trim()) {
+                this._selectedTerrain = requestedTerrain.trim();
+            }
+            if (typeof options?.weather === "string" && options.weather.trim()) {
+                this._selectedWeather = options.weather.trim();
+            }
             this._dataReady = this._loadData();
         }
 
